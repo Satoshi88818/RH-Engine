@@ -1,0 +1,34 @@
+cd /home/squire && cat > contour_check2.py <<'EOF'
+import sys, numpy as np, mpmath as mp
+import contour_check as C
+mp.mp.dps = 25
+SIG = C.SIG; phihat = C.phihat
+Z = np.loadtxt('odlyzko/zeros6')[:300]
+# --- the final identity with the sign conventions of the contour argument
+lhs = 2 * sum(phihat(mp.mpf(1) / 2 + 1j * g).real for g in Z)
+h = lambda t: phihat(mp.mpf(1) / 2 + 1j * t).real
+arch = mp.quad(lambda t: h(t) * (mp.re(mp.digamma(mp.mpf(1) / 4 + 1j * t / 2)) - mp.log(mp.pi)), [-80, -40, -10, 0, 10, 40, 80]) / (2 * mp.pi)
+pr = [(n, C.mp.log(p)) for p in (2, 3, 5, 7) for n in [p**k for k in range(1, 5)]]
+primesum = sum(mp.log(p) * mp.mpf(n)**(-0.5) * mp.exp(-(mp.log(n))**2 / (2 * SIG**2)) for n, p in [(n, int(round(mp.exp(l)))) if False else (n, next(q for q in (2, 3, 5, 7, 11, 13) if round(mp.log(n) / mp.log(q), 9) % 1 == 0)) for n, l in pr])
+poles = phihat(mp.mpf(0)) + phihat(mp.mpf(1))
+print(f"sigma = {SIG}")
+print(f"LHS  sum over all zeros of phihat(rho)                         = {mp.nstr(lhs, 14)}")
+print(f"RHS  corrected: phihat(0)+phihat(1) + arch - 2 sum Lambda(n) n^(-1/2) phi(log n) = {mp.nstr(poles + arch - 2 * primesum, 14)}   (poles {mp.nstr(poles,8)}, arch {mp.nstr(arch,8)}, 2*primesum {mp.nstr(2*primesum,6)})")
+print("variants (what the sketch's final line says, read literally):")
+print(f"   arch + 2 sum Lambda(n) n^(-1/2) phi(log n)  (sign +, no poles)         = {mp.nstr(arch + 2 * primesum, 14)}")
+print(f"   poles + arch + 2 sum Lambda(n) n^(-1/2) phi(log n) (sign +)             = {mp.nstr(poles + arch + 2 * primesum, 14)}")
+print(f"   poles + arch - sum Lambda(n) n^(-1/2) phi(log n)  (only one prime term)  = {mp.nstr(poles + arch - primesum, 14)}")
+print(f"   poles + arch - 2 sum Lambda(n) phi(log n)  (no n^(-1/2))                 = {mp.nstr(poles + arch - 2 * sum(mp.log(next(q for q in (2,3,5,7,11,13) if round(mp.log(n)/mp.log(q),9)%1==0))*mp.exp(-(mp.log(n))**2/(2*SIG**2)) for n,_ in pr), 14)}")
+# --- horizontal integrals: T midway between zeros vs T close to a zero
+g5 = float(Z[4]); print(f"\nhorizontal integral (1/2 pi i) int f(x + iT) dx over -1 <= x <= 2; the 5th zero is at gamma = {g5:.5f}")
+def top(T):
+    pts = sorted(set([-1.0, 0.0, 0.5 - 0.1, 0.5 - 0.01, 0.5, 0.5 + 0.01, 0.5 + 0.1, 1.0, 2.0]))
+    return abs(sum(mp.quad(lambda x: C.f(x + 1j * T), [a, b]) for a, b in zip(pts[:-1], pts[1:])) / (2 * mp.pi))
+for T, tag in [(float(Z[3] + Z[4]) / 2, "midway between zeros 4 and 5"), (g5 + 0.2, "zero + 0.2"), (g5 + 0.05, "zero + 0.05"), (g5 + 0.01, "zero + 0.01"), (g5 + 0.002, "zero + 0.002")]:
+    t = top(T); print(f"   T = {T:8.4f} ({tag:28s}): |horizontal| = {mp.nstr(t, 5)};  |phihat(1/2 + iT)| = {mp.nstr(abs(phihat(mp.mpf(1)/2 + 1j*T)), 5)};  ratio = {mp.nstr(t / abs(phihat(mp.mpf(1)/2 + 1j*T)), 5)}")
+EOF
+timeout 250 python3 contour_check2.py 0.15 2>&1 | grep -v Warning
+
+Response:
+
+{"returncode":0,"stdout":"sigma = 0.15\nLHS  sum over all zeros of phihat(rho)                         = 0.08534554778718\nRHS  corrected: phihat(0)+phihat(1) + arch - 2 sum Lambda(n) n^(-1/2) phi(log n) = 0.085345547794395   (poles 0.75410643, arch -0.66873826, 2*primesum 2.26201e-5)\nvariants (what the sketch's final line says, read literally):\n   arch + 2 sum Lambda(n) n^(-1/2) phi(log n)  (sign +, no poles)         = -0.66871563901847\n   poles + arch + 2 sum Lambda(n) n^(-1/2) phi(log n) (sign +)             = 0.085390787940991\n   poles + arch - sum Lambda(n) n^(-1/2) phi(log n)  (only one prime term)  = 0.085356857831044\n   poles + arch - 2 sum Lambda(n) phi(log n)  (no n^(-1/2))                 = 0.085336178252347\n\nhorizontal integral (1/2 pi i) int f(x + iT) dx over -1 <= x <= 2; the 5th zero is at gamma = 32.93506\n   T =  31.6800 (midway between zeros 4 and 5): |horizontal| = 2.3279e-6;  |phihat(1/2 + iT)| = 4.6955e-6;  ratio = 0.49578\n   T =  33.1351 (zero + 0.2                  ): |horizontal| = 1.9868e-7;  |phihat(1/2 + iT)| = 1.6251e-6;  ratio = 0.12225\n   T =  32.9851 (zero + 0.05                 ): |horizontal| = 2.0438e-7;  |phihat(1/2 + iT)| = 1.817e-6;  ratio = 0.11249\n   T =  32.9451 (zero + 0.01                 ): |horizontal| = 2.0634e-7;  |phihat(1/2 + iT)| = 1.8717e-6;  ratio = 0.11025\n   T =  32.9371 (zero + 0.002                ): |horizontal| = 2.0676e-7;  |phihat(1/2 + iT)| = 1.8828e-6;  ratio = 0.10982\n","stderr":""}
