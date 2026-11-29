@@ -1,0 +1,34 @@
+cd /home/squire/mathlib_sparse && python3 - << 'EOF'
+import os, re, subprocess
+def grep(pat, root="Mathlib", flags=re.I, maxfiles=5):
+    hits=[]
+    for dp,dn,fn in os.walk(root):
+        for f in fn:
+            if f.endswith(".lean"):
+                p=os.path.join(dp,f)
+                try: t=open(p,encoding="utf-8").read()
+                except: continue
+                if re.search(pat,t,flags): hits.append(p)
+    return hits
+print("Analysis/Complex files:", " ".join(sorted(os.listdir("Mathlib/Analysis/Complex")))[:700])
+for name,pat in [("Jensen formula / argument principle / winding number","jensen.{0,20}formula|jensenFormula|argument principle|winding number"),
+                 ("Borel-Caratheodory","borel.{0,3}carath"),
+                 ("rectangle Cauchy (integral_boundary_rect)","integral_boundary_rect"),
+                 ("circle Cauchy integral formula","circleIntegral_sub_inv_smul"),
+                 ("Landau / zero counting for zeta","zero.?count|N\\(T\\)|zeros? of (the )?(Riemann )?zeta"),
+                 ("Hadamard factorization / Weierstrass product","hadamard factori|weierstrass.{0,10}product|genus"),
+                 ("Phragmen-Lindelof","phragm")]:
+    h=grep(pat)
+    print(f"{name}: {len(h)} files {h[:3]}")
+print()
+for f in ["Mathlib/Analysis/SpecialFunctions/Gamma/Digamma.lean","Mathlib/NumberTheory/LSeries/RiemannZetaLogDeriv.lean"]:
+    t=open(f,encoding="utf-8").read()
+    names=re.findall(r"^(?:theorem|lemma|def|noncomputable def)\s+([\w\.]+)",t,re.M)
+    print(f, "->", names[:14])
+t=open("Mathlib/NumberTheory/LSeries/RiemannZetaLogDeriv.lean",encoding="utf-8").read()
+print("header:", re.sub(r"\s+"," ",t[t.find("/-!"):t.find("-/",t.find("/-!"))])[:600])
+EOF
+
+Response:
+
+{"returncode":0,"stdout":"Analysis/Complex files: AbelLimit.lean AbsMax.lean Angle.lean Arg.lean Asymptotics.lean Basic.lean BorelCaratheodory.lean BranchLogRoot.lean CanonicalDecomposition.lean Cardinality.lean CauchyIntegral.lean Circle.lean Conformal.lean Convex.lean CoveringMap.lean Exponential.lean ExponentialBounds.lean Hadamard.lean HalfPlane.lean Harmonic HasPrimitives.lean IntegerCompl.lean IsIntegral.lean Isometry.lean JensenFormula.lean Liouville.lean LocallyUniformLimit.lean MeanValue.lean Norm.lean OpenMapping.lean OperatorNorm.lean Order.lean Periodic.lean PhragmenLindelof.lean Poisson.lean Polynomial Positivity.lean ReImTopology.lean RealDeriv.lean RemovableSingularity.lean RiemannMapping.lean Schwarz.lean Spectrum.lean SqrtD\nJensen formula / argument principle / winding number: 4 files ['Mathlib/Analysis/Meromorphic/LogDeriv.lean', 'Mathlib/Analysis/Polynomial/CauchyIndex.lean', 'Mathlib/Analysis/Complex/JensenFormula.lean']\nBorel-Caratheodory: 1 files ['Mathlib/Analysis/Complex/BorelCaratheodory.lean']\nrectangle Cauchy (integral_boundary_rect): 3 files ['Mathlib/Analysis/SpecialFunctions/Gaussian/FourierTransform.lean', 'Mathlib/Analysis/Complex/CauchyIntegral.lean', 'Mathlib/Analysis/Complex/HasPrimitives.lean']\ncircle Cauchy integral formula: 4 files ['Mathlib/Analysis/Complex/MeanValue.lean', 'Mathlib/Analysis/Complex/CauchyIntegral.lean', 'Mathlib/Analysis/Complex/AbsMax.lean']\nLandau / zero counting for zeta: 3 files ['Mathlib/NumberTheory/LSeries/ZetaZeros.lean', 'Mathlib/Analysis/InnerProductSpace/SingularValues.lean', 'Mathlib/MeasureTheory/Measure/Count.lean']\nHadamard factorization / Weierstrass product: 0 files []\nPhragmen-Lindelof: 3 files ['Mathlib/Analysis/SpecialFunctions/Trigonometric/Basic.lean', 'Mathlib/Analysis/Complex/Hadamard.lean', 'Mathlib/Analysis/Complex/PhragmenLindelof.lean']\n\nMathlib/Analysis/SpecialFunctions/Gamma/Digamma.lean -> ['digamma', 'digamma_def', 'digamma_zero', 'digamma_one', 'digamma_one_half', 'digamma_apply_add_one', 'digamma_apply_add_nat', 'digamma_nat_add_one', 'digamma_one_sub', 'meromorphic_digamma', '_root_.HasDerivAt.logDeriv_Gamma', 'digamma_two_mul']\nMathlib/NumberTheory/LSeries/RiemannZetaLogDeriv.lean -> ['logDeriv_riemannZeta_one_sub']\nheader: /-! # The functional equation for the logarithmic derivative of the Riemann zeta function Differentiating the functional equation `riemannZeta_one_sub` logarithmically gives an identity relating `ζ'/ζ (s)` and `ζ'/ζ (1 - s)`, involving the digamma function `ψ` and a tangent term. ## Main statements * `logDeriv_riemannZeta_one_sub`: for `s` not an integer with `ζ s ≠ 0`, `ζ'/ζ (s) = -ζ'/ζ (1 - s) + log (2 π) - ψ s + (π / 2) * tan (π s / 2)`. \n","stderr":""}

@@ -1,0 +1,34 @@
+"""Numerical check of the contour-moving argument for the explicit formula.
+   f(s) = (Lambda'/Lambda)(s) * phihat(s),  Lambda(s) = pi^{-s/2} Gamma(s/2) zeta(s),  phi(x) = exp(-x^2/(2 sig^2)),
+   phihat(s) = int phi(x) e^{(s-1/2)x} dx = sig sqrt(2 pi) exp(sig^2 (s-1/2)^2 / 2)   (so phihat(1/2+i g) is real).
+   Residues of f:  zeros rho: +phihat(rho);   s = 0 and s = 1 (simple poles of Lambda): -phihat(0), -phihat(1)."""
+import sys, numpy as np, mpmath as mp
+mp.mp.dps = 25
+SIG = float(sys.argv[1]) if len(sys.argv) > 1 else 0.15
+Z = np.loadtxt('odlyzko/zeros6')[:200]
+phihat = lambda s: SIG * mp.sqrt(2 * mp.pi) * mp.exp(SIG**2 * (s - mp.mpf(1) / 2)**2 / 2)
+def Lam_logder(s):  # Lambda'/Lambda
+    return -mp.log(mp.pi) / 2 + mp.digamma(s / 2) / 2 + mp.zeta(s, derivative=1) / mp.zeta(s)
+f = lambda s: Lam_logder(s) * phihat(s)
+def line(s0, y0, y1, n=400):     # int f ds along the segment, Gauss-Legendre in pieces
+    tot = mp.mpc(0); pts = np.linspace(y0, y1, max(2, int(abs(y1 - y0) / 1.0) + 2))
+    for a, b in zip(pts[:-1], pts[1:]): tot += mp.quad(lambda t: f(s0 + 1j * t), [a, b])
+    return tot
+def hor(y, x0, x1):
+    pts = np.linspace(x0, x1, 8); return sum(mp.quad(lambda x: f(x + 1j * y), [a, b]) for a, b in zip(pts[:-1], pts[1:]))
+def rect(s0, s1, T):
+    right = line(s1, -T, T) * 1j / (2j * mp.pi) * (1 / 1j) * 1j      # int_{s1-iT}^{s1+iT} f ds = i int f(s1+it) dt
+    right = 1j * mp.quad(lambda t: f(s1 + 1j * t), np.linspace(-T, T, int(2 * T) + 2)) / (2j * mp.pi)
+    left = -1j * mp.quad(lambda t: f(s0 + 1j * t), np.linspace(-T, T, int(2 * T) + 2)) / (2j * mp.pi)
+    top = -hor(T, s0, s1) / (2j * mp.pi); bot = hor(-T, s0, s1) / (2j * mp.pi)
+    return right, left, top, bot
+def residues(T, include0):
+    zs = Z[Z < T]; zsum = 2 * sum(phihat(mp.mpf(1) / 2 + 1j * g).real for g in zs)
+    return zsum - phihat(mp.mpf(1)) - (phihat(mp.mpf(0)) if include0 else 0), len(zs)
+if __name__ == "__main__":
+    T = float(sys.argv[2]) if len(sys.argv) > 2 else 31.5     # between the 4th (30.42) and 5th (32.94) zero... 
+    print(f"sigma = {SIG}, T = {T} (zeros inside: {int((Z < T).sum())} with gamma>0, and their conjugates)")
+    for s0, s1, tag in [(-1.0, 2.0, "symmetric contour  sigma0 = -1 < 0 < 1 < sigma1 = 2   (contains s = 0 and s = 1)"), (0.25, 2.0, "contour of the sketch   0 < sigma0 = 0.25 < 1 < sigma1 = 2  (contains s = 1 only)")]:
+        R, Lf, Tp, Bt = rect(s0, s1, T); total = R + Lf + Tp + Bt
+        res, nz = residues(T, include0=(s0 < 0))
+        print(f"\n{tag}\n  (1/2 pi i) oint f ds = {mp.nstr(total, 12)}   [right {mp.nstr(R, 8)}, left {mp.nstr(Lf, 8)}, top {mp.nstr(Tp, 4)}, bottom {mp.nstr(Bt, 4)}]\n  sum of residues inside: zeros ({nz} pairs) - phihat(1)" + (" - phihat(0)" if s0 < 0 else "") + f" = {mp.nstr(res, 12)}")
