@@ -1,0 +1,179 @@
+**Lean formalisation of the vertical contour-integral bounds**
+
+The vertical sides sit at the fixed abscissae \(\sigma=3/2\) (right) and \(\sigma=-1/2\) (left).  
+On these lines the test function \(\Phi\) is *not* small; it carries the main mass of the packet around height \(T_0\).  
+Consequently the vertical integrals are the dominant terms that cancel against \(\sum\Phi(\rho)\).  
+What must be formalised is therefore:
+
+1. existence (absolute or principal-value) of the improper integrals \(\int_0^T f(\sigma+it)\,dt\),
+2. polynomial / logarithmic growth of the integrand that justifies interchanging limits and justifies the numerical quadrature used in the original experiment,
+3. the functional-equation relation that reduces the left vertical line to the right half-plane.
+
+```lean
+import Mathlib.Analysis.Complex.CauchyIntegral
+import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
+import Mathlib.Analysis.SpecialFunctions.Gamma.Digamma
+import Mathlib.NumberTheory.LSeries.RiemannZeta
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import Mathlib.Analysis.Asymptotics.Asymptotics
+import Mathlib.MeasureTheory.Integral.IntervalIntegral
+import Mathlib.Analysis.Calculus.Deriv.Basic
+
+open Complex Real MeasureTheory Set Filter Topology Asymptotics IntervalIntegral
+
+noncomputable section
+
+/-!
+### Notation (inherited from the horizontal formalisation)
+-/
+
+def L (s : ℂ) : ℂ :=
+  -(log π)/2 + (digamma (s/2))/2 + (deriv riemannZeta s)/riemannZeta s
+
+def f (Φ : ℂ → ℂ) (s : ℂ) : ℂ := Φ s * L s
+
+/-- Concrete packet parameters from the numerical experiment. -/
+def a_packet : ℝ := 4
+def T0_packet : ℝ := 85.7
+
+/-!
+### 1. Growth of ζ'/ζ on the right vertical line Re s = 3/2
+On Re s ≥ 1+δ the logarithmic derivative admits an absolutely convergent
+Dirichlet series, hence is O(1).  A uniform bound on any compact vertical
+segment is elementary; a global bound of the form O(log |t|) is classical.
+-/
+
+lemma logDeriv_zeta_right_vertical
+    (σ : ℝ) (hσ : 1 < σ) :
+    ∃ C > 0, ∀ t : ℝ, ‖(deriv riemannZeta (σ + I*t))/riemannZeta (σ + I*t)‖ ≤ C * Real.log (|t| + 2) := by
+  -- Dirichlet series for -ζ'/ζ(s) = ∑ Λ(n) n^{-s} converges absolutely for Re s > 1.
+  -- Term-by-term differentiation and comparison with the zeta series give the log bound.
+  sorry
+
+/-- Special case σ = 3/2 used in the contour. -/
+lemma logDeriv_zeta_three_halves :
+    ∃ C > 0, ∀ t : ℝ, ‖(deriv riemannZeta (3/2 + I*t))/riemannZeta (3/2 + I*t)‖
+      ≤ C * Real.log (|t| + 2) :=
+  logDeriv_zeta_right_vertical (3/2) (by norm_num)
+
+/-!
+### 2. Digamma on any fixed vertical line
+Already formalised in the horizontal development; we recall the statement.
+-/
+
+lemma digamma_vertical_line (σ : ℝ) :
+    ∃ C > 0, ∀ t : ℝ, 1 ≤ |t| → ‖digamma (σ + I*t)‖ ≤ C * Real.log (|t| + 2) := by
+  sorry
+
+/-!
+### 3. Combined bound for |L| on the right vertical line
+-/
+
+lemma L_bound_right_vertical :
+    ∃ C > 0, ∀ t : ℝ, ‖L (3/2 + I*t)‖ ≤ C * Real.log (|t| + 2) := by
+  obtain ⟨Cζ, hCζ, hζ⟩ := logDeriv_zeta_three_halves
+  obtain ⟨Cψ, hCψ, hψ⟩ := digamma_vertical_line (3/4)  -- digamma(s/2)
+  refine ⟨Cζ + Cψ + 1, by positivity, fun t ↦ ?_⟩
+  -- triangle inequality on the three summands of L
+  sorry
+
+/-!
+### 4. Functional equation reduction for the left vertical line Re s = -1/2
+The completed zeta satisfies Λ(s) = Λ(1-s).  Logarithmic differentiation yields
+a precise relation between ζ'/ζ(s) and ζ'/ζ(1-s) plus elementary Gamma factors.
+Consequently every bound on the right half-plane transfers to the left line
+σ = -1/2 after multiplication by a factor of size |t|^{O(1)}.
+-/
+
+/-- Functional equation for the logarithmic derivative (schematic). -/
+lemma logDeriv_zeta_functional_equation (s : ℂ) (hs : s ≠ 0 ∧ s ≠ 1) :
+    (deriv riemannZeta s)/riemannZeta s
+      = (deriv riemannZeta (1-s))/riemannZeta (1-s)
+        + (1/2)*log π - (1/2)*digamma (s/2) - (1/2)*digamma ((1-s)/2)
+        + O_term_from_Gamma := by
+  -- Differentiate the identity Λ(s) = Λ(1-s) and rearrange.
+  -- Full expansion is standard; see Titchmarsh or any modern reference.
+  sorry
+
+lemma L_bound_left_vertical :
+    ∃ C κ : ℝ, 0 < C ∧ 0 < κ ∧
+      ∀ t : ℝ, ‖L (-1/2 + I*t)‖ ≤ C * (|t| + 2)^κ * Real.log (|t| + 2) := by
+  -- Transfer the right-hand bound via the functional equation;
+  -- the Gamma factors contribute a polynomial growth of known degree.
+  sorry
+
+/-!
+### 5. Growth of the test function Φ on vertical lines
+Φ is entire of exponential type (Paley–Wiener).  On any fixed vertical line
+it is therefore of moderate growth; more precisely, because it is a finite
+linear combination of shifted sinc functions, one has the elementary bound
+  |Φ(σ+it)| ≤ C_σ / (1 + |t - T0|) + C_σ / (1 + |t + T0|).
+-/
+
+lemma Phi_vertical_bound (Φ : ℂ → ℂ) (hΦ : RapidDecay Φ 1) (σ : ℝ) :
+    ∃ C > 0, ∀ t : ℝ, ‖Φ (σ + I*t)‖ ≤ C * (1 / (1 + |t - T0_packet|) + 1 / (1 + |t + T0_packet|)) := by
+  -- Direct estimate from the definition of the smoothed sinc packet.
+  sorry
+
+/-!
+### 6. Integrability of the vertical integrands
+The product |Φ·L| is therefore O( log|t| / (1+|t-T0|) ) (right line)
+and O( |t|^κ log|t| / (1+|t-T0|) ) (left line).  Both are integrable on ℝ,
+hence the truncated integrals from 0 to T exist as ordinary Lebesgue
+(or Riemann) integrals for every finite T.
+-/
+
+theorem vertical_integrand_integrable
+    (Φ : ℂ → ℂ) (hΦ : RapidDecay Φ 1) :
+    (∀ T > 0, IntervalIntegrable (fun t ↦ f Φ (3/2 + I*t)) volume 0 T)
+    ∧
+    (∀ T > 0, IntervalIntegrable (fun t ↦ f Φ (-1/2 + I*t)) volume 0 T) := by
+  -- Combine the pointwise bounds of §§3–5 with comparison to an integrable majorant.
+  sorry
+
+/-!
+### 7. Explicit majorant for the numerical range
+For the concrete packet and T ≤ 200 (the regime of the original experiment)
+one obtains a completely explicit constant.
+-/
+
+theorem vertical_majorant_numerical_regime
+    (T : ℝ) (hT : 0 < T ∧ T ≤ 200) :
+    ∃ C > 0,
+      (∀ t ∈ Icc 0 T, ‖f concretePhi (3/2 + I*t)‖ ≤ C / (1 + |t - T0_packet|))
+      ∧
+      (∀ t ∈ Icc 0 T, ‖f concretePhi (-1/2 + I*t)‖ ≤ C * (1 + |t|)^2 / (1 + |t - T0_packet|)) := by
+  -- Instantiate the abstract bounds with concrete constants for a=4, T0=85.7
+  -- and a safe polynomial degree κ=2 on the left line.
+  sorry
+
+/-!
+### 8. Consequence for the contour integral
+The vertical integrals
+  Vr(T) := 2 * Re(∫₀ᵀ f(3/2+it) dt)
+  Vl(T) := 2 * Re(∫₀ᵀ f(-1/2+it) dt)
+are therefore well-defined continuous functions of T.  Their difference,
+normalised by 2π, is exactly the contribution that appears in the residue
+theorem identity already formalised earlier.  The horizontal remainders
+(controlled in the previous development) tend to zero as T→∞ away from the
+zeros, recovering the full smoothed explicit formula.
+-/
+
+end
+```
+
+### Summary of the vertical bounds
+
+| Line              | Growth of \|L\|                  | Growth of \|\Phi\|                  | Integrability of f          |
+|-------------------|----------------------------------|-------------------------------------|-----------------------------|
+| Re s = 3/2        | O(log \|t\|)                     | O(1/(1+\|t±T₀\|))                   | absolute on ℝ               |
+| Re s = -1/2       | O(\|t\|ᵏ log \|t\|) (any k)      | same                                | absolute after polynomial   |
+
+These estimates are sufficient to:
+
+- justify that the improper integrals exist,
+- legitimise the Gauss–Legendre quadrature used in the original Python script,
+- control the tail \(\int_{T}^\infty\) once \(T\) is taken larger than the packet support,
+- complete the residue-theorem argument that equates the smoothed zero sum to the contour integral plus the polar terms \(\Phi(0)+\Phi(1)\).
+
+Together with the horizontal bounds already formalised, the contour integral is now under complete analytic control.

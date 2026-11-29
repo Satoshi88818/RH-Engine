@@ -1,0 +1,57 @@
+cd /home/squire && cat > contour_test.py << 'EOF'
+import numpy as np, time
+from mpmath import mp, mpf, mpc, zeta, digamma, log, pi, sin, zetazero, exp
+mp.dps=20
+a=mpf(4); T0=mpf('85.7')
+def omh(x):
+    x=mpc(x); k=pi/a
+    def sc(y): return sin(a*y)/y if abs(y)>mpf(10)**-15 else a
+    return sc(x)+(sc(x+k)+sc(x-k))/2
+def h(r): return (omh(r-T0)**2+omh(r+T0)**2)/2          # even
+def Phi(s): return h(-1j*(s-mpf(1)/2))
+def L(s): return -log(pi)/2+digamma(s/2)/2+zeta(s,derivative=1)/zeta(s)
+f=lambda s: Phi(s)*L(s)
+# zeros and a height T between zeros
+zs=[zetazero(n).imag for n in range(1,60)]
+T=None
+for i in range(len(zs)-1):
+    if zs[i]>140 and zs[i+1]-zs[i]>1.5: T=(zs[i]+zs[i+1])/2; nz=i+1; break
+print("T = %.4f between zeros %.4f and %.4f; zeros with 0<gamma<T: %d"%(T,zs[nz-1],zs[nz],nz),flush=True)
+zsum=2*sum(h(g) for g in zs[:nz])
+poles=2*h(mpc(0,0.5))
+# Gauss-Legendre panels
+from numpy.polynomial.legendre import leggauss
+xg,wg=leggauss(10)
+def vint(sigma,t0,t1,panel=0.5):
+    n=int(np.ceil(float(t1-t0)/panel)); tot=mpc(0)
+    for k in range(n):
+        lo=t0+(t1-t0)*k/n; hi=t0+(t1-t0)*(k+1)/n
+        for x,w in zip(xg,wg):
+            t=(hi-lo)/2*x+(hi+lo)/2; tot+=(hi-lo)/2*w*f(mpc(sigma,t))
+    return tot
+def hint(t,s0,s1,panel=0.5):
+    n=int(np.ceil(float(s1-s0)/panel)); tot=mpc(0)
+    for k in range(n):
+        lo=s0+(s1-s0)*k/n; hi=s0+(s1-s0)*(k+1)/n
+        for x,w in zip(xg,wg):
+            s=(hi-lo)/2*x+(hi+lo)/2; tot+=(hi-lo)/2*w*f(mpc(s,t))
+    return tot
+t0=time.time()
+# f(conj s)=conj f(s): vertical integral over [-T,T] = 2 Re of integral over [0,T]
+Vr=2*vint(mpf(3)/2,0,T).real; print("right vertical done %.0fs"%(time.time()-t0),flush=True)
+Vl=2*vint(-mpf(1)/2,0,T).real; print("left vertical done %.0fs"%(time.time()-t0),flush=True)
+Ht=hint(T,-mpf(1)/2,mpf(3)/2); Hb=hint(-T,-mpf(1)/2,mpf(3)/2)       # top (leftward) and bottom (rightward) integrands over sigma
+# contour (counterclockwise): right up, top left, left down, bottom right
+contour=(Vr - Vl)/(2*pi)*(1) + (-Ht+Hb)/(2j*pi)
+print("sum over zeros |gamma|<T of Phi(rho)      = %s"%mp.nstr(zsum,15))
+print("Phi(0)+Phi(1)                             = %s"%mp.nstr(poles,15))
+print("contour integral (1/2 pi i)*oint f        = %s"%mp.nstr(contour,15))
+print("Phi(0)+Phi(1)+contour                     = %s"%mp.nstr(poles+contour,15))
+print("difference  sum_zeros - (poles+contour)   = %s"%mp.nstr(zsum-(poles+contour),5))
+print("horizontal sides: |top|/2pi = %s, |bottom|/2pi = %s  (T=%.2f; Phi at distance %.0f from the packet centre)"%(mp.nstr(abs(Ht)/(2*pi),3),mp.nstr(abs(Hb)/(2*pi),3),T,T-T0))
+EOF
+timeout 280 python3 contour_test.py
+
+Response:
+
+{"returncode":0,"stdout":"T = 142.1178 between zeros 141.1237 and 143.1118; zeros with 0<gamma<T: 49\nright vertical done 16s\nleft vertical done 33s\nsum over zeros |gamma|<T of Phi(rho)      = (1.80429031242447 + 0.0j)\nPhi(0)+Phi(1)                             = (-1.79111823354029e-11 + 0.0j)\ncontour integral (1/2 pi i)*oint f        = (1.80429031244238 + 0.0j)\nPhi(0)+Phi(1)+contour                     = (1.80429031242447 + 0.0j)\ndifference  sum_zeros - (poles+contour)   = (2.2657e-16 + 0.0j)\nhorizontal sides: |top|/2pi = 1.44e-10, |bottom|/2pi = 1.44e-10  (T=142.12; Phi at distance 56 from the packet centre)\n","stderr":""}

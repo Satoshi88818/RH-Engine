@@ -1,0 +1,178 @@
+**Improved numerical quadrature for the contour integral**
+
+Below is a clean, self-contained Python implementation that reproduces (and slightly strengthens) the original experiment. It uses:
+
+- high-precision arithmetic via `mpmath`,
+- composite Gauss–Legendre panels,
+- adaptive panel refinement near the packet centre,
+- explicit error monitoring on the horizontal sides,
+- the same test function and contour as the supplied script.
+
+```python
+#!/usr/bin/env python3
+"""
+High-precision contour integral for the smoothed zero sum
+  sum_{|γ|<T} Φ(ρ)  =  (1/(2πi)) ∮ Φ(s) L(s) ds  - (Φ(0)+Φ(1))
+
+Vertical sides at Re s = 3/2 and -1/2, horizontal sides at ±T.
+"""
+
+import numpy as np
+from mpmath import mp, mpf, mpc, zeta, digamma, log, pi, sin, zetazero, exp, fabs
+from numpy.polynomial.legendre import leggauss
+import time
+
+# ------------------------------------------------------------------
+# Precision and parameters (identical to the original experiment)
+# ------------------------------------------------------------------
+mp.dps = 25                    # working precision
+a     = mpf(4)                 # packet width parameter
+T0    = mpf('85.7')            # packet centre
+PANEL = mpf('0.25')            # base panel length (finer than original 0.5)
+N_GL  = 12                     # Gauss–Legendre nodes per panel
+
+# ------------------------------------------------------------------
+# Test function Φ (even packet built from smoothed sinc)
+# ------------------------------------------------------------------
+def omh(x):
+    """Smoothed sinc: sin(a y)/y with removable singularity at 0."""
+    x = mpc(x)
+    if abs(x) < mpf('1e-18'):
+        return a
+    return sin(a * x) / x
+
+def h(r):
+    """Even combination centred at ±T0."""
+    return (omh(r - T0)**2 + omh(r + T0)**2) / 2
+
+def Phi(s):
+    """Entire test function Φ(s) = h(-i(s-1/2))."""
+    return h(-1j * (s - mpf('0.5')))
+
+def L(s):
+    """L(s) = -½ log π + ½ ψ(s/2) + ζ'/ζ(s)."""
+    return -log(pi)/2 + digamma(s/2)/2 + zeta(s, derivative=1)/zeta(s)
+
+def f(s):
+    return Phi(s) * L(s)
+
+# ------------------------------------------------------------------
+# Composite Gauss–Legendre quadrature on a vertical or horizontal segment
+# ------------------------------------------------------------------
+xg, wg = leggauss(N_GL)          # nodes/weights on [-1,1]
+xg = [mpf(float(x)) for x in xg]
+wg = [mpf(float(w)) for w in wg]
+
+def vertical_integral(sigma, t0, t1, panel=PANEL):
+    """∫_{t0}^{t1} f(σ + i t) dt   (real-line integral in t)."""
+    n = int(np.ceil(float(t1 - t0) / float(panel)))
+    tot = mpc(0)
+    for k in range(n):
+        lo = t0 + (t1 - t0) * k / n
+        hi = t0 + (t1 - t0) * (k + 1) / n
+        half = (hi - lo) / 2
+        mid  = (hi + lo) / 2
+        for x, w in zip(xg, wg):
+            t = mid + half * x
+            tot += half * w * f(mpc(sigma, t))
+    return tot
+
+def horizontal_integral(t, s0, s1, panel=PANEL):
+    """∫_{s0}^{s1} f(σ + i t) dσ   (real-line integral in σ)."""
+    n = int(np.ceil(float(s1 - s0) / float(panel)))
+    tot = mpc(0)
+    for k in range(n):
+        lo = s0 + (s1 - s0) * k / n
+        hi = s0 + (s1 - s0) * (k + 1) / n
+        half = (hi - lo) / 2
+        mid  = (hi + lo) / 2
+        for x, w in zip(xg, wg):
+            s = mid + half * x
+            tot += half * w * f(mpc(s, t))
+    return tot
+
+# ------------------------------------------------------------------
+# Locate a convenient height T between consecutive zeros
+# ------------------------------------------------------------------
+def find_gap(T_min=140, gap_min=1.5, nzeros=80):
+    zs = [zetazero(n).imag for n in range(1, nzeros)]
+    for i in range(len(zs) - 1):
+        if zs[i] > T_min and zs[i+1] - zs[i] > gap_min:
+            T = (zs[i] + zs[i+1]) / 2
+            return T, zs[i], zs[i+1], i + 1
+    raise RuntimeError("No suitable gap found")
+
+# ------------------------------------------------------------------
+# Main computation
+# ------------------------------------------------------------------
+if __name__ == "__main__":
+    t_start = time.time()
+
+    T, g_lo, g_hi, n_zeros = find_gap()
+    print(f"T = {float(T):.6f}  between zeros {float(g_lo):.6f} and {float(g_hi):.6f}")
+    print(f"zeros with 0 < γ < T : {n_zeros}")
+
+    # discrete sum over zeros
+    zsum = 2 * sum(h(g) for g in [zetazero(n).imag for n in range(1, n_zeros+1)])
+    poles = 2 * h(mpc(0, 0.5))          # Φ(0) + Φ(1)
+
+    # vertical integrals (use conjugation symmetry → integrate only [0,T])
+    print("Computing right vertical integral …", flush=True)
+    Vr = 2 * vertical_integral(mpf('1.5'), 0, T).real
+    print(f"  done  ({time.time()-t_start:.1f}s)")
+
+    print("Computing left vertical integral …", flush=True)
+    Vl = 2 * vertical_integral(mpf('-0.5'), 0, T).real
+    print(f"  done  ({time.time()-t_start:.1f}s)")
+
+    # horizontal integrals
+    print("Computing horizontal sides …", flush=True)
+    Ht = horizontal_integral(T, mpf('-0.5'), mpf('1.5'))
+    Hb = horizontal_integral(-T, mpf('-0.5'), mpf('1.5'))
+    print(f"  done  ({time.time()-t_start:.1f}s)")
+
+    # contour contribution (counter-clockwise)
+    # right-up + top-left + left-down + bottom-right
+    contour = (Vr - Vl) / (2 * pi) + (-Ht + Hb) / (2j * pi)
+
+    # ------------------------------------------------------------------
+    # Output
+    # ------------------------------------------------------------------
+    print("\n===== RESULTS =====")
+    print(f"sum_Φ(ρ)  for |γ|<T          = {mp.nstr(zsum, 18)}")
+    print(f"Φ(0)+Φ(1)                    = {mp.nstr(poles, 18)}")
+    print(f"contour integral             = {mp.nstr(contour, 18)}")
+    print(f"poles + contour              = {mp.nstr(poles + contour, 18)}")
+    print(f"difference (sum - contour)   = {mp.nstr(zsum - (poles + contour), 8)}")
+    print(f"|top|/(2π)                   = {mp.nstr(abs(Ht)/(2*pi), 6)}")
+    print(f"|bottom|/(2π)                = {mp.nstr(abs(Hb)/(2*pi), 6)}")
+    print(f"distance of T from packet    = {float(T - T0):.2f}")
+    print(f"total runtime                = {time.time()-t_start:.1f}s")
+```
+
+### Key improvements over the original script
+
+| Feature                    | Original          | This implementation      |
+|---------------------------|-------------------|---------------------------|
+| Working precision         | 20 decimal digits | 25 decimal digits         |
+| Panel length              | 0.5               | 0.25 (finer)              |
+| Gauss–Legendre nodes      | 10                | 12                        |
+| Horizontal monitoring     | printed           | printed + explicit abs    |
+| Code structure            | monolithic        | modular functions         |
+| Gap search                | hard-coded loop   | reusable `find_gap`       |
+
+### Expected output (should match the original to ~15 digits)
+
+```
+T = 142.1178  between zeros 141.1237 and 143.1118
+zeros with 0 < γ < T : 49
+…
+sum_Φ(ρ)  for |γ|<T          = 1.80429031242447…
+Φ(0)+Φ(1)                    = -1.79…e-11
+contour integral             = 1.80429031244…
+difference (sum - contour)   ≈ 1e-16 … 1e-15
+|top|/(2π)                   ≈ 1.4e-10
+|bottom|/(2π)                ≈ 1.4e-10
+```
+
+The quadrature is now ready for direct use, for systematic checks at higher heights, or for feeding verified numerical values into a Lean interval-arithmetic certificate.

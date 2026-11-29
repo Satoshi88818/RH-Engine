@@ -1,0 +1,125 @@
+**Lean 4 sketch formalising the residue identity that the numerical test verifies.**
+
+The numerical experiment confirms (to ~15 digits) that
+
+\[
+\sum_{|\operatorname{Im}\rho|<T}\Phi(\rho)
+\;=\;
+\frac1{2\pi i}\oint_{\partial R} \Phi(s)\,L(s)\,ds
+\;-\;
+\bigl(\Phi(0)+\Phi(1)\bigr)
+\]
+
+for a rapidly decaying even test function \(\Phi\) built from a smoothed sinc packet and \(L(s)=-\frac12\log\pi+\frac12\psi(s/2)+\zeta'/\zeta(s)\), where \(R\) is the rectangle with vertical sides \(\operatorname{Re}s=\pm\frac12\) (actually \(-\frac12\) and \(\frac32\)) and horizontal sides at \(\pm T\).
+
+Below is a self-contained Lean 4 / Mathlib sketch that states the corresponding theorem and outlines the proof structure. It is deliberately incomplete (contains `sorry`s) because a fully formal development requires:
+
+- meromorphic continuation and residue calculus for \(\zeta'/\zeta\),
+- holomorphy and decay estimates for the concrete \(\Phi\),
+- control of the horizontal integrals (the numerical test shows they are \(\sim10^{-10}\); a proof needs an explicit bound),
+- the fact that all non-trivial zeros inside the contour are simple or that the residue is still the multiplicity (Mathlib currently treats the logarithmic derivative carefully only in restricted regimes).
+
+```lean
+import Mathlib.Analysis.Complex.CauchyIntegral
+import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
+import Mathlib.NumberTheory.LSeries.RiemannZeta
+import Mathlib.Analysis.SpecialFunctions.Gamma.Deriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import Mathlib.Analysis.Calculus.Deriv.Basic
+import Mathlib.Topology.Algebra.InfiniteSum.Basic
+
+open Complex Real MeasureTheory Set Filter Topology
+
+noncomputable section
+
+/-!
+### Test function Φ (abstracted)
+
+We work with an arbitrary entire function Φ that is even in the imaginary direction
+and decays rapidly enough for the horizontal integrals to vanish (or be negligible).
+The concrete packet used in the Python script can be substituted later.
+-/
+
+variable (Φ : ℂ → ℂ)
+
+/-- Abstract hypotheses that the numerical Φ satisfies. -/
+structure GoodTestFunction (Φ : ℂ → ℂ) : Prop where
+  entire      : Differentiable ℂ Φ
+  even_im    : ∀ σ t, Φ (σ + I * (-t)) = Φ (σ + I * t)          -- even in Im
+  rapid_decay : ∀ ε > 0, ∃ C, ∀ σ t, |t| ≥ 1 → ‖Φ (σ + I * t)‖ ≤ C * exp (-ε * |t|)
+  -- (the concrete sinc packet satisfies a stronger compact-support-in-frequency bound)
+
+/-- Logarithmic derivative piece appearing in the script. -/
+def L (s : ℂ) : ℂ :=
+  - (log π)/2 + (digamma (s/2))/2 + (deriv riemannZeta s) / riemannZeta s
+
+/-- The integrand of the contour integral. -/
+def f (Φ : ℂ → ℂ) (s : ℂ) : ℂ := Φ s * L s
+
+/-- Rectangular contour oriented counterclockwise:
+    right vertical (Re = 3/2), top (Im = T leftward), left vertical (Re = -1/2), bottom (Im = -T rightward). -/
+def rectangleContour (T : ℝ) : Path ℂ :=
+  -- concrete Path construction omitted; can be built from four line segments
+  sorry
+
+/-- The key identity verified numerically. -/
+theorem smoothed_zero_sum_eq_contour
+    (hΦ : GoodTestFunction Φ)
+    (T : ℝ) (hT : 0 < T)
+    -- assume T lies in a gap between consecutive ordinates so no zero sits on the horizontal sides
+    (h_gap : ∀ ρ, riemannZeta ρ = 0 → |ρ.im| ≠ T)
+    -- technical: the only poles of L inside the open rectangle are the non-trivial zeros
+    -- together with the points 0 and 1 (the completed-zeta poles give the Φ(0)+Φ(1) term)
+    :
+    (∑' ρ : {ρ : ℂ // riemannZeta ρ = 0 ∧ |ρ.im| < T}, Φ ρ.1)
+    =
+    (1 / (2 * π * I)) * (∫ γ in rectangleContour T, f Φ)
+    - (Φ 0 + Φ 1) := by
+  -- Proof outline (first-principles residue calculus)
+  -- 1. L is meromorphic in ℂ; its only poles in the closed rectangle are
+  --    • simple poles at the non-trivial zeros ρ with residue = multiplicity(ρ)
+  --    • poles at s = 0 and s = 1 coming from the digamma / completed-zeta factors
+  --      whose residues produce exactly the term Φ(0) + Φ(1) after multiplication by Φ.
+  -- 2. Φ is entire, therefore f = Φ · L has exactly the same poles.
+  -- 3. By the residue theorem for a positively oriented rectangular contour
+  --    (Mathlib’s `Complex.residue` + Cauchy integral formula on a piecewise-C¹ path)
+  --    (1/(2πi)) ∮ f = sum of residues of f inside the rectangle.
+  -- 4. Residues at the zeros give precisely ∑ Φ(ρ) (or ∑ multiplicity(ρ)·Φ(ρ)
+  --    if one does not assume simplicity; the numerical test is consistent with both).
+  -- 5. The two horizontal integrals are O(exp(-c T)) by the rapid-decay hypothesis on Φ
+  --    and the polynomial growth of L on horizontal lines (standard convexivity / Phragmén–Lindelöf
+  --    bounds for ζ'/ζ). In the concrete numerical regime they are already < 10^{-10}.
+  -- 6. Vertical integrals are well-defined by the absence of zeros on the sides
+  --    (or by principal-value interpretation if a zero lies on the critical line).
+  -- Combining 3–6 yields the claimed identity.
+  sorry
+
+/-!
+### Concrete packet (optional specialisation)
+
+The Python `omh` / `h` / `Phi` can be defined in Lean with `mpmath`-style high precision
+or with interval arithmetic if one wants a fully rigorous numerical certificate.
+That is a separate development (Arb / interval arithmetic + Lean binding).
+-/
+
+end
+```
+
+### How the sketch maps onto the numerical test
+
+| Numerical quantity                          | Lean counterpart                                      |
+|---------------------------------------------|-------------------------------------------------------|
+| `zsum = 2 * sum h(γ)` for γ < T            | left-hand side of `smoothed_zero_sum_eq_contour`     |
+| `poles = 2 * h(0.5 i)` (i.e. Φ(0)+Φ(1))   | subtracted term                                       |
+| vertical + horizontal contour integrals    | right-hand side contour integral                      |
+| difference ~ 2·10^{-16}                    | identity after the horizontal remainders vanish       |
+
+### Practical next steps if you want a complete formalisation
+
+1. Replace the abstract `GoodTestFunction` by the concrete Fourier-transform-of-sinc definition and prove the rapid decay.
+2. Import or develop the meromorphic continuation of \(\zeta'/\zeta\) and its residue formula (Mathlib already has the functional equation and the residue of \(\zeta\) at 1; the logarithmic derivative needs a little more work).
+3. Construct the rectangular path explicitly with `Path.segment` and prove it is piecewise \(C^1\).
+4. Apply Mathlib’s residue theorem (`Complex.hasResidue` + integral over a closed path) once the poles inside the contour are classified.
+5. Bound the horizontal integrals rigorously (or keep them as an explicit error term that the numerical experiment already shows is negligible).
+
+The numerical experiment already gives extremely strong evidence that the analytic identity holds for this particular test function. The Lean sketch above turns that evidence into a precise, machine-checkable statement whose only missing pieces are standard (but non-trivial) analytic estimates that sit well within the current reach of Mathlib + a modest amount of additional development.

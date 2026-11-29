@@ -1,0 +1,27 @@
+import sys, numpy as np, mpmath as mp
+import contour_check as C
+mp.mp.dps = 25
+SIG = C.SIG; phihat = C.phihat
+Z = np.loadtxt('odlyzko/zeros6')[:300]
+# --- the final identity with the sign conventions of the contour argument
+lhs = 2 * sum(phihat(mp.mpf(1) / 2 + 1j * g).real for g in Z)
+h = lambda t: phihat(mp.mpf(1) / 2 + 1j * t).real
+arch = mp.quad(lambda t: h(t) * (mp.re(mp.digamma(mp.mpf(1) / 4 + 1j * t / 2)) - mp.log(mp.pi)), [-80, -40, -10, 0, 10, 40, 80]) / (2 * mp.pi)
+pr = [(n, C.mp.log(p)) for p in (2, 3, 5, 7) for n in [p**k for k in range(1, 5)]]
+primesum = sum(mp.log(p) * mp.mpf(n)**(-0.5) * mp.exp(-(mp.log(n))**2 / (2 * SIG**2)) for n, p in [(n, int(round(mp.exp(l)))) if False else (n, next(q for q in (2, 3, 5, 7, 11, 13) if round(mp.log(n) / mp.log(q), 9) % 1 == 0)) for n, l in pr])
+poles = phihat(mp.mpf(0)) + phihat(mp.mpf(1))
+print(f"sigma = {SIG}")
+print(f"LHS  sum over all zeros of phihat(rho)                         = {mp.nstr(lhs, 14)}")
+print(f"RHS  corrected: phihat(0)+phihat(1) + arch - 2 sum Lambda(n) n^(-1/2) phi(log n) = {mp.nstr(poles + arch - 2 * primesum, 14)}   (poles {mp.nstr(poles,8)}, arch {mp.nstr(arch,8)}, 2*primesum {mp.nstr(2*primesum,6)})")
+print("variants (what the sketch's final line says, read literally):")
+print(f"   arch + 2 sum Lambda(n) n^(-1/2) phi(log n)  (sign +, no poles)         = {mp.nstr(arch + 2 * primesum, 14)}")
+print(f"   poles + arch + 2 sum Lambda(n) n^(-1/2) phi(log n) (sign +)             = {mp.nstr(poles + arch + 2 * primesum, 14)}")
+print(f"   poles + arch - sum Lambda(n) n^(-1/2) phi(log n)  (only one prime term)  = {mp.nstr(poles + arch - primesum, 14)}")
+print(f"   poles + arch - 2 sum Lambda(n) phi(log n)  (no n^(-1/2))                 = {mp.nstr(poles + arch - 2 * sum(mp.log(next(q for q in (2,3,5,7,11,13) if round(mp.log(n)/mp.log(q),9)%1==0))*mp.exp(-(mp.log(n))**2/(2*SIG**2)) for n,_ in pr), 14)}")
+# --- horizontal integrals: T midway between zeros vs T close to a zero
+g5 = float(Z[4]); print(f"\nhorizontal integral (1/2 pi i) int f(x + iT) dx over -1 <= x <= 2; the 5th zero is at gamma = {g5:.5f}")
+def top(T):
+    pts = sorted(set([-1.0, 0.0, 0.5 - 0.1, 0.5 - 0.01, 0.5, 0.5 + 0.01, 0.5 + 0.1, 1.0, 2.0]))
+    return abs(sum(mp.quad(lambda x: C.f(x + 1j * T), [a, b]) for a, b in zip(pts[:-1], pts[1:])) / (2 * mp.pi))
+for T, tag in [(float(Z[3] + Z[4]) / 2, "midway between zeros 4 and 5"), (g5 + 0.2, "zero + 0.2"), (g5 + 0.05, "zero + 0.05"), (g5 + 0.01, "zero + 0.01"), (g5 + 0.002, "zero + 0.002")]:
+    t = top(T); print(f"   T = {T:8.4f} ({tag:28s}): |horizontal| = {mp.nstr(t, 5)};  |phihat(1/2 + iT)| = {mp.nstr(abs(phihat(mp.mpf(1)/2 + 1j*T)), 5)};  ratio = {mp.nstr(t / abs(phihat(mp.mpf(1)/2 + 1j*T)), 5)}")
