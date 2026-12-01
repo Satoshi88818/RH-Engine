@@ -1,0 +1,5 @@
+cd /home/squire && sed "s/T0=mpf('85.7')/T0=mpf('3.0')/" contour_test.py > contour_test2.py && timeout 280 python3 contour_test2.py
+
+Response:
+
+{"returncode":0,"stdout":"T = 142.1178 between zeros 141.1237 and 143.1118; zeros with 0<gamma<T: 49\nright vertical done 19s\nleft vertical done 39s\nsum over zeros |gamma|<T of Phi(rho)      = (6.43866607591231e-8 + 0.0j)\nPhi(0)+Phi(1)                             = (-0.0145936571815011 + 0.0j)\ncontour integral (1/2 pi i)*oint f        = (0.0145937215681622 + 0.0j)\nPhi(0)+Phi(1)+contour                     = (6.43866610359393e-8 + 0.0j)\ndifference  sum_zeros - (poles+contour)   = (-2.7682e-16 + 0.0j)\nhorizontal sides: |top|/2pi = 3.15e-13, |bottom|/2pi = 3.15e-13  (T=142.12; Phi at distance 139 from the packet centre)\n","stderr":""}

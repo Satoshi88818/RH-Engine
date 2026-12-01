@@ -1,0 +1,20 @@
+cd /home/squire && pip install cypari --break-system-packages -q 2>&1 | tail -2; python3 - <<'EOF' 2>&1 | tail -12
+try:
+    import cypari
+    from cypari import pari
+    print("cypari", cypari.__version__ if hasattr(cypari,'__version__') else "ok", "PARI", pari.version())
+    pari.allocatemem(10**9)
+    # Dedekind zeta of Q(i): zeros should be the zeros of zeta together with those of L(s, chi_-4)
+    L = pari('lfuncreate(nfinit(x^2+1))')
+    z = pari.lfunzeros(L, 40)
+    print("Q(i): zeros up to 40:", [round(float(t), 4) for t in z])
+    L3 = pari('lfuncreate(nfinit(x^3-2))')
+    z3 = pari.lfunzeros(L3, 20)
+    print("Q(2^(1/3)) (degree 3, non-Galois): zeros up to 20:", [round(float(t), 4) for t in z3])
+except Exception as e:
+    print("cypari failed:", repr(e)[:300])
+EOF
+
+Response:
+
+{"returncode":0,"stdout":"cypari 2.5.7 PARI [2, 15, 4]\nPARI stack size set to 1000000000 bytes, maximum size set to 1000001536\nQ(i): zeros up to 40: [6.0209, 10.2438, 12.9881, 14.1347, 16.3426, 18.292, 21.022, 21.4506, 23.2784, 25.0109, 25.7288, 28.3596, 29.6564, 30.4249, 32.5922, 32.9351, 34.2, 36.1429, 37.5862, 38.5119]\nQ(2^(1/3)) (degree 3, non-Galois): zeros up to 20: [2.8216, 4.5401, 6.1435, 7.2066, 8.6454, 9.7644, 10.6634, 12.1139, 12.8115, 13.9284, 14.1347, 14.9951, 15.9159, 16.8824, 17.6515, 19.0977, 19.329]\n","stderr":""}
