@@ -1,0 +1,5 @@
+cd /home/squire && cp /mnt/user-data/outputs/weil_form.py /mnt/user-data/outputs/weil_char.py /mnt/user-data/outputs/dz_results.json . && ls && timeout 270 python3 numberfield_arch.py 0.30,0.40,0.50 nf_arch.json 2>&1 | grep -v Warning
+
+Response:
+
+{"returncode":0,"stdout":"__pycache__\ncontour_check.py\ncontour_check2.py\ndz_results.json\nnumberfield_arch.py\nodlyzko\nweil_char.py\nweil_form.py\nL=0.300: lam_min(B0)=-1.1200 lam_min(B1)=-0.8320 lam_min(Mz)=+0.0076 lam_min(Mz+B0)=-1.0819 lam_min(Mz+B1)=-0.8021 (10.4s)\nL=0.400: lam_min(B0)=-1.4533 lam_min(B1)=-1.0712 lam_min(Mz)=-0.0780 lam_min(Mz+B0)=-1.3620 lam_min(Mz+B1)=-0.9982 (9.7s)\nL=0.500: lam_min(B0)=-1.7208 lam_min(B1)=-1.2462 lam_min(Mz)=-0.3222 lam_min(Mz+B0)=-1.5116 lam_min(Mz+B1)=-1.0745 (9.5s)\n","stderr":""}

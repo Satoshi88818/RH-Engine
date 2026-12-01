@@ -1,0 +1,5 @@
+cd /home/squire && timeout 280 python3 numberfield_arch.py 0.32,0.34,0.36,0.38,0.42,0.44,0.46,0.48,0.52,0.54,0.56,0.58,0.60,0.62,0.64,0.66,0.68,0.70,0.72,0.74,0.76,0.78,0.80 nf_arch.json 2>&1 | grep -v Warning | tail -3; python3 -c "import json; print(len(json.load(open('/home/squire/nf_arch.json'))),'points')"
+
+Response:
+
+{"returncode":0,"stdout":"L=0.760: lam_min(B0)=-2.2482 lam_min(B1)=-1.5425 lam_min(Mz)=-0.8495 lam_min(Mz+B0)=-1.6049 lam_min(Mz+B1)=-1.5397 (6.5s)\nL=0.780: lam_min(B0)=-2.2821 lam_min(B1)=-1.5593 lam_min(Mz)=-0.8880 lam_min(Mz+B0)=-1.6337 lam_min(Mz+B1)=-1.6032 (6.4s)\nL=0.800: lam_min(B0)=-2.3153 lam_min(B1)=-1.5754 lam_min(Mz)=-0.9264 lam_min(Mz+B0)=-1.6988 lam_min(Mz+B1)=-1.6661 (6.6s)\n26 points\n","stderr":""}
