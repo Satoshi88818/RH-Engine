@@ -1,0 +1,20 @@
+cd /home/squire && python3 - << 'EOF'
+from flint import arb, acb, ctx, acb_series
+ctx.prec=200
+s=acb(arb("0.7"),arb("85.7"))
+ser=acb_series([s,1],prec=2)
+for call in ["ser.zeta(acb(arb('0.2')))","ser.zeta(arb('0.2'))","ser.zeta(0.2)","acb.zeta(s,arb('0.2'))"]:
+    try:
+        r=eval(call); print(call,"->",(r.coeffs()[0].str(8) if hasattr(r,'coeffs') else r.str(8)))
+    except Exception as e: print(call,"FAILED:",type(e).__name__,str(e)[:80])
+# check derivative of Hurwitz via series vs finite difference
+h=acb(arb("1e-40")); a=arb("0.2")
+fd=(acb.zeta(s+h,a)-acb.zeta(s,a))/h
+try:
+    sd=ser.zeta(a).coeffs()[1]; print("series derivative vs fd:",sd.str(10),fd.str(10))
+except Exception as e: print("series Hurwitz derivative failed:",e)
+EOF
+
+Response:
+
+{"returncode":0,"stdout":"ser.zeta(acb(arb('0.2'))) -> [2.6068267 +/- 1.79e-8] + [0.19542232 +/- 4.52e-9]j\nser.zeta(arb('0.2')) -> [2.6068267 +/- 1.79e-8] + [0.19542232 +/- 4.52e-9]j\nser.zeta(0.2) -> [2.6068267 +/- 1.79e-8] + [0.19542232 +/- 4.52e-9]j\nacb.zeta(s,arb('0.2')) -> [2.6068267 +/- 1.79e-8] + [0.19542232 +/- 4.52e-9]j\nseries derivative vs fd: [3.524138688 +/- 9.15e-11] + [-2.570769484 +/- 2.60e-10]j [3.524138688 +/- 9.15e-11] + [-2.570769484 +/- 2.60e-10]j\n","stderr":""}

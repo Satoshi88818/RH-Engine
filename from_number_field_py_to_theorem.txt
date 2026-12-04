@@ -1,0 +1,51 @@
+**Theorem (Archimedean universality of Weil forms).**
+
+Let \(N\in\mathbb{N}\) be fixed and let \(L>0\) be a real parameter. Write \(M_{\mathrm{arch}}(F;L,N)\) for the \(N\times N\) Archimedean matrix (i.e., the contribution coming solely from the Gamma factors and the polar terms, with all finite primes omitted) associated with an L-function \(F\) in the Weil quadratic form of size \(N\) at the scale \(L\).
+
+For each parity \(a\in\{0,1\}\) define the universal Archimedean matrix
+\[
+B_a(L,N)\;:=\;M_{\mathrm{arch}}\bigl(L(\,\cdot\,,\chi_1^{(a)});L,N\bigr),
+\]
+where \(\chi_1^{(a)}\) denotes the unique (trivial-conductor) character of parity \(a\). Write likewise
+\[
+M_z(L,N)\;:=\;M_{\mathrm{arch}}(\zeta;L,N)
+\]
+for the Archimedean matrix of the Riemann zeta function (including its simple poles).
+
+Then the following exact identities hold:
+
+1. **Dirichlet L-functions.**  
+   For every primitive Dirichlet character \(\chi_q\) of conductor \(q\ge1\) and parity \(a\),
+   \[
+   M_{\mathrm{arch}}\bigl(L(\,\cdot\,,\chi_q);L,N\bigr)
+   \;=\;
+   B_a(L,N)\;+\;(\ln q)\,I_N.
+   \]
+   In particular the minimal eigenvalues satisfy
+   \[
+   \lambda_{\min}\bigl(M_{\mathrm{arch}}(L(\,\cdot\,,\chi_q))\bigr)
+   \;=\;
+   \lambda_{\min}\bigl(B_a(L)\bigr)\;+\;\ln q.
+   \]
+
+2. **Quadratic Dedekind zeta functions.**  
+   If \(\zeta_K=\zeta\cdot L(\,\cdot\,,\chi_q)\) is the Dedekind zeta function of a quadratic field (so the finite conductor is again \(q\)), then
+   \[
+   M_{\mathrm{arch}}(\zeta_K;L,N)
+   \;=\;
+   M_z(L,N)\;+\;B_a(L,N)\;+\;(\ln q)\,I_N,
+   \]
+   and therefore
+   \[
+   \lambda_{\min}\bigl(M_{\mathrm{arch}}(\zeta_K)\bigr)
+   \;=\;
+   \lambda_{\min}\bigl(M_z+B_a\bigr)\;+\;\ln q.
+   \]
+
+**Remarks.**
+
+- The matrices \(B_0(L)\), \(B_1(L)\) and \(M_z(L)\) are therefore universal curves: once computed for a given \(L\) and \(N\), every Archimedean contribution of the same parity is obtained from them by a pure scalar shift \(\ln q\cdot I\).
+- The identities are exact (not asymptotic) because the only place the conductor enters the Archimedean data is through the factor \((q/\pi)^{s/2}\) (or its analogue for higher-degree L-functions), which produces a constant additive term \(\ln q\) after the logarithmic derivatives that define the Weil matrix.
+- The finite-prime part of the full Weil matrix is of course independent of this Archimedean reduction and must still be computed separately.
+
+This is precisely the structural statement that the script is numerically verifying.

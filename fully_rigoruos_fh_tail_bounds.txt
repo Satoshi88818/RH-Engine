@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""
+Fully rigorous finite-height tail bounds for L'/L of zeta and of the
+weight-5 Dirichlet series (a_n periodic mod 5, a_n=0 when 5|n).
+
+All quantities that appear in the final eps are upper bounds of arb/acb balls.
+The only numerical search is a certified dyadic covering of the critical-line
+segment; no midpoint sampling is used.
+"""
+
+import math
+import json
+from flint import arb, acb, ctx, acb_series
+
+ctx.prec = 256          # working precision (bits)
+PI   = arb.pi()
+ONE  = arb(1)
+HALF = arb(1)/2
+SQ5  = arb(5).sqrt()
+KAPPA = ((10 - 2*SQ5).sqrt() - 2) / (SQ5 - 1)
+W_A  = [ONE, KAPPA, -KAPPA, -ONE]   # residues 1,2,3,4 mod 5
+
+# ------------------------------------------------------------------
+# Logarithmic derivatives of the completed L-functions
+# ------------------------------------------------------------------
+def L_zeta(s: acb) -> acb:
+    z = acb_series([s, 1], prec=2).zeta()
+    c = z.coeffs()
+    return -PI.log()/2 + acb.digamma(s/2)/2 + c[1]/c[0]
+
+def L_dh(s: acb) -> acb:
+    # f = 5^{-s} sum w_r zeta(s, r/5)
+    # f'/f = (sum w zeta') / (sum w zeta) - log 5
+    num = acb(0)
+    den = acb(0)
+    for r in range(1, 5):
+        c = acb_series([s, 1], prec=2).zeta(arb(r)/5).coeffs()
+        num += W_A[r-1] * c[1]
+        den += W_A[r-1] * c[0]
+    return (arb(5)/PI).log()/2 + acb.digamma((s+1)/2)/2 + num/den - arb(5).log()
+
+# ------------------------------------------------------------------
+# Certified supremum of |L| on the critical line at height T
+# ------------------------------------------------------------------
+def certified_sup_abs_L(Lfun, T: arb, depth: int = 8) -> arb:
+    """
+    Return a rigorous upper bound for max_{sigma in [-1/2,1/2]} |L(sigma + i T)|
+    by dyadic subdivision of the real interval.  Each subinterval is evaluated
+    with a ball of radius equal to half its length; the maximum of the absolute
+    values of those balls is taken.
+    """
+    M = arb(0)
+    a = -HALF
+    b =  HALF
+    h = (b - a) / (1 << depth)          # leaf width
+    for k in range(1 << depth):
+        mid = a + (arb(2*k + 1)/2) * h
+        # ball of radius h/2 + a tiny absolute safety margin
+        rad = h/2 + arb(10)**(-ctx.prec//4)
+        s = acb(arb(mid.mid(), rad.mid()), T)
+        v = abs(Lfun(s)).upper()
+        if not v.is_finite():
+            raise RuntimeError("non-finite value in certified_sup_abs_L")
+        if v > M:
+            M = v
+    return M
+
+# ------------------------------------------------------------------
+# Absolute series majorants for the Dirichlet L-function on Re s = 3/2
+# ------------------------------------------------------------------
+def G_sums(N: int = 200000) -> tuple[arb, arb]:
+    """Return rigorous upper bounds for sum |a_n| n^{-3/2} and sum |a_n| n^{-3/2} log n."""
+    G0 = arb(0)
+    G1 = arb(0)
+    for n in range(2, N+1):
+        r = n % 5
+        if r == 0:
+            continue
+        a = abs(W_A[r-1])
+        t = arb(n)**(-HALF*3)
+        G0 += a * t
+        G1 += a * t * arb(n).log()
+    # tails: |a_n| <= 1, integral bounds
+    tail0 = arb(2) / arb(N).sqrt()
+    tail1 = (2*arb(N).log() + 4) / arb(N).sqrt()
+    return (G0 + arb(0, tail0)).upper(), (G1 + arb(0, tail1)).upper()
+
+# ------------------------------------------------------------------
+# Main finite-height error bound
+# ------------------------------------------------------------------
+def eps_bound(kind: str, a: arb, T0: arb, m: int, T: arb, Lfun, depth: int = 8):
+    a  = arb(a)
+    T0 = arb(T0)
+    T  = arb(T)
+    kap = PI / a
+    Delta = PI / (2*a)
+    tmax = T0 + (arb(m-1)/2) * Delta
+    x0   = T - tmax
+    if x0 <= 0:
+        raise ValueError("T must be strictly larger than tmax")
+
+    # weight majorant (decreasing for t >= T)
+    Wc  = kap*kap * a.cosh()
+    Wcp = Wc / (1 - kap*kap/(x0*x0))
+    BT  = (Wcp / (x0**3))**2
+
+    # certified max |L| on critical line
+    MH = certified_sup_abs_L(Lfun, T, depth=depth)
+
+    # majorant of |L| on the line Re s = 3/2
+    if kind == "zeta":
+        z = acb_series([acb(arb(3)/2), 1], prec=2).zeta().coeffs()
+        K = abs(-(z[1]/z[0])).upper()
+        cL = (PI.log()/2 + K).upper()
+        shift = arb(2)
+        ycoef = arb(1)/9
+    else:
+        G0, G1 = G_sums()
+        if G0 >= 1:
+            raise RuntimeError(f"G0 = {G0} >= 1; increase N")
+        K  = (G1 / (1 - G0)).upper()
+        cL = ((arb(5)/PI).log()/2 + K).upper()
+        shift = arb(3)
+        ycoef = arb(1)/15
+
+    # linear majorant c0 + c1 (t - T) for the log-growth term
+    c0 = (cL + (((T + shift)/2).log() + PI/2 + (1 + ycoef)/T)/2).upper()
+    c1 = (arb(1) / (2*(T + shift))).upper()
+
+    # elementary tail integral
+    tail_int = (Wcp**2 * (c0 * (x0**-5)/5 + c1 * (x0**-4)/4)).upper()
+
+    eps = ((2/PI) * (BT * MH + tail_int)).upper()
+
+    return {
+        "T"      : float(T.mid()),
+        "x0"     : float(x0.mid()),
+        "BT"     : float(BT.mid()),
+        "MH"     : float(MH.mid()),
+        "c0"     : float(c0.mid()),
+        "tail"   : float(tail_int.mid()),
+        "eps"    : float(eps.mid()),
+        "eps_str": eps.str(10, radius=False),
+        "eps_arb": str(eps),          # full ball for inspection
+    }
+
+# ------------------------------------------------------------------
+if __name__ == "__main__":
+    windows = [
+        ("zeta", 4, "85.7",        14, "142.1178", L_zeta),
+        ("dh",   4, "85.7",        14, "148.0",    L_dh),
+        ("dh",   4, "166.4793059", 10, "232.0",    L_dh),
+        ("dh",   5, "520.943801",   8, "582.0",    L_dh),
+    ]
+    out = []
+    for kind, a, T0, m, T, Lf in windows:
+        r = eps_bound(kind, a, T0, m, T, Lf, depth=9)   # 512 leaves
+        print(f"{kind} T0={T0} a={a} m={m} T={T}: {r['eps_str']}")
+        out.append((kind, T0, a, m, T, r))
+    with open("fh_out_rigorous.json", "w") as f:
+        json.dump(out, f, indent=2)

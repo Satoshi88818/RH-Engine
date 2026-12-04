@@ -1,0 +1,11 @@
+cd /home/squire  && python3 - << 'EOF'
+import sys; sys.path.insert(0,'/home/squire')
+from fh import *
+G0,G1=G_sums(); print("DH: G0 = sum_{n>=2}|a_n| n^{-3/2} <= %s ; G1 = sum |a_n| log n n^{-3/2} <= %s ; |f'/f| <= G1/(1-G0) = %s on Re s >= 3/2"%(G0.str(8,radius=False),G1.str(8,radius=False),(G1/(1-G0)).upper().str(8,radius=False)))
+z=acb_series([acb(arb(3)/2),1],prec=2).zeta().coeffs(); print("zeta: -zeta'/zeta(3/2) = %s"%(-(z[1]/z[0])).real.str(8,radius=False))
+EOF
+grep -n "^def R_\|^def eps_\|^def x_dh" /mnt/user-data/outputs/Certificates.lean | cut -c1-60
+
+Response:
+
+{"returncode":0,"stdout":"DH: G0 = sum_{n>=2}|a_n| n^{-3/2} <= 0.74066671 ; G1 = sum |a_n| log n n^{-3/2} <= 2.0009192 ; |f'/f| <= G1/(1-G0) = 7.7156282 on Re s >= 3/2\nzeta: -zeta'/zeta(3/2) = 1.5052354\n68:def x_dh_T857 : List Int := [-35882998641560873, -3560093\n69:def R_dh_T857 : Int := 2\n70:def eps_dh_T857 : Int := 28\n84:def x_dh_T1665 : List Int := [10550572165516842013, -1764\n85:def R_dh_T1665 : Int := 2\n86:def eps_dh_T1665 : Int := 20\n98:def x_dh_T5209 : List Int := [36287190485076075004, -6487\n99:def R_dh_T5209 : Int := 2\n100:def eps_dh_T5209 : Int := 16\n119:def eps_zeta_T857 : Int := 28\n","stderr":""}

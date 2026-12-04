@@ -1,0 +1,71 @@
+cd /home/squire && ls lean415 2>/dev/null | head -2; cat > fh.py << 'EOF'
+import sys, math, json
+from flint import arb, acb, ctx, acb_series
+ctx.prec=200
+PI=arb.pi(); ONE=arb(1); HALF=arb(1)/2
+SQ5=arb(5).sqrt(); KAPPA=((10-2*SQ5).sqrt()-2)/(SQ5-1)
+W_A=[ONE,KAPPA,-KAPPA,-ONE]            # a_n by residue 1,2,3,4 mod 5 (a_n=0 for 5|n)
+def L_zeta(s):
+    z=acb_series([s,1],prec=2).zeta(); c=z.coeffs()
+    return -PI.log()/2+acb.digamma(s/2)/2+c[1]/c[0]
+def L_dh(s):
+    f=acb(0); fp=acb(0); five_s=(-s*arb(5).log()).exp()
+    for r in range(1,5):
+        c=acb_series([s,1],prec=2).zeta(arb(r)/5).coeffs()
+        f+=W_A[r-1]*c[0]; fp+=W_A[r-1]*(c[1]-arb(5).log()*c[0])
+    # f(s)=5^{-s} sum w_a zeta(s,a/5);  f'/f = (sum w zeta' )/(sum w zeta) - log 5
+    num=acb(0); den=acb(0)
+    for r in range(1,5):
+        c=acb_series([s,1],prec=2).zeta(arb(r)/5).coeffs(); num+=W_A[r-1]*c[1]; den+=W_A[r-1]*c[0]
+    return (arb(5)/PI).log()/2+acb.digamma((s+1)/2)/2+num/den-arb(5).log()
+def sup_abs_L(Lfun,T,N=400):
+    M=arb(0); d=arb(2)/N
+    for i in range(N):
+        mid=-HALF+(arb(2*i+1)/2)*d; s=acb(arb(mid.mid(),d.mid()/2+mid.rad()+arb(10)**-40) if False else mid, arb(T))
+        sb=acb(arb(mid.mid(),(d/2).upper()),arb(T))
+        v=abs(Lfun(sb)).upper()
+        if not v.is_finite(): return None
+        if v>M: M=v
+    return M
+def G_sums(N=100000):
+    G0=arb(0); G1=arb(0)
+    for n in range(2,N+1):
+        r=n%5
+        if r==0: continue
+        a=abs(W_A[r-1]); t=arb(n)**(-HALF*3)
+        G0+=a*t; G1+=a*t*arb(n).log()
+    G0+=arb(0,2/math.sqrt(N)); G1+=arb(0,(2*math.log(N)+4)/math.sqrt(N))      # tails with |a_n|<=1 (error balls)
+    return G0.upper(),G1.upper()
+def eps_bound(kind,a,T0,m,T,Lfun,verbose=True):
+    a=arb(a); T0=arb(T0); T=arb(T); kap=PI/a
+    Delta=PI/(2*a); tmax=T0+(arb(m-1)/2)*Delta
+    x0=T-tmax; Wc=kap*kap*a.cosh()
+    Wcp=Wc/(1-kap*kap/(x0*x0)); BT=(Wcp/(x0**3))**2            # sup |Phi_jk| on t >= T (decreasing majorant at t=T)
+    MH=sup_abs_L(Lfun,T)
+    if MH is None: return None
+    # |L| majorant on Re s=3/2 for t>=T
+    if kind=="zeta":
+        z=acb_series([acb(arb(3)/2),1],prec=2).zeta().coeffs(); K=abs(-(z[1]/z[0])).upper()
+        cL=(PI.log()/2+K).upper()
+        shift=2; ycoef=arb(1)/9
+    else:
+        G0,G1=G_sums(); assert G0<1,("G0",G0)
+        K=(G1/(1-G0)).upper(); cL=((arb(5)/PI).log()/2+K).upper(); shift=3; ycoef=arb(1)/15
+    # |L(3/2+it)| <= cL + 1/2[ log((t+shift)/2) + pi/2 + 1/t + ycoef/t ]  <= cL + 1/2[log((T+shift)/2)+pi/2+(1+ycoef)/T] + (t-T)/(2(T+shift)) ... (log concave)
+    c0=(cL+((((T+shift)/2).log()+PI/2+(1+ycoef)/T)/2)).upper()
+    c1=(arb(1)/(2*(T+shift))).upper()
+    tail_int=(Wcp**2*(c0*(x0**-5)/5+c1*(x0**-4)/4)).upper()   # int_T^inf Wc'^2 (t-tmax)^-6 [c0+c1(t-T)] dt
+    eps=((2/PI)*(BT*MH+tail_int)).upper()
+    return dict(T=float(T.mid()),x0=float(x0.mid()),BT=float(BT.mid()),MH=float(MH.mid()),c0=float(c0.mid()),tail=float(tail_int.mid()),eps=float(eps.mid()),eps_str=eps.str(8,radius=False))
+if __name__=="__main__":
+    wins=[("zeta",4,"85.7",14,"142.1178",L_zeta),("dh",4,"85.7",14,"148.0",L_dh),("dh",4,"166.4793059",10,"232.0",L_dh),("dh",5,"520.943801",8,"582.0",L_dh)]
+    out=[]
+    for kind,a,T0,m,T,Lf in wins:
+        r=eps_bound(kind,a,T0,m,T,Lf); print(kind,"T0=%s a=%s m=%d T=%s:"%(T0,a,m,T),r,flush=True); out.append((kind,T0,a,m,T,r))
+    json.dump(out,open("fh_out.json","w"))
+EOF
+timeout 280 python3 fh.py
+
+Response:
+
+{"returncode":0,"stdout":"lean-4.15.0-linux\nzeta T0=85.7 a=4 m=14 T=142.1178: {'T': 142.1178, 'x0': 53.865255968958294, 'BT': 1.1621950813751612e-08, 'MH': 3.683659356087446, 'c0': 5.005649502332995, 'tail': 6.55974203657888e-07, 'eps': 4.4486067327059307e-07, 'eps_str': '4.4486067e-7'}\ndh T0=85.7 a=4 m=14 T=148.0: {'T': 148.0, 'x0': 59.74745596895829, 'BT': 6.239938604045087e-09, 'MH': 6.828395791351795, 'c0': 10.899050259909108, 'tail': 8.311174104014671e-07, 'eps': 5.562313623984601e-07, 'eps_str': '5.5623136e-7'}\ndh T0=166.4793059 a=4 m=10 T=232.0: {'T': 232.0, 'x0': 63.75354823235574, 'BT': 4.2271960203136815e-09, 'MH': 6.359061077237129, 'c0': 11.118898345544835, 'tail': 6.084449272169185e-07, 'eps': 4.0446104568622617e-07, 'eps_str': '4.0446105e-7'}\ndh T0=520.943801 a=5 m=8 T=582.0: {'T': 582.0, 'x0': 59.95664157124357, 'BT': 1.8480569043661938e-08, 'MH': 5.273426927626133, 'c0': 11.573529041811794, 'tail': 2.5789653673423466e-06, 'eps': 1.7038627173492972e-06, 'eps_str': '1.7038627e-6'}\n","stderr":""}
