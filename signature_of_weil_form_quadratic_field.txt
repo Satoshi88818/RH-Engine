@@ -1,0 +1,22 @@
+cd /home/squire && WEIL_DPS=80 timeout 285 python3 - <<'EOF' 2>&1 | grep -v Warning
+import numpy as np, mpmath as mp, json
+mp.mp.dps = 80
+import weil_form as WF, weil_char as WC
+N = 16
+res = []
+print("Quadratic fields K: full form M_K = M_zeta + M_chi (zeta_K = zeta * L(chi)); signature of the form WITHOUT pole terms (negative eigenvalues)")
+for L in (0.7, 1.0):
+    Wz = WF.Weil(L, N); Mz = np.array([[float(x) for x in row] for row in Wz.matrix()]); Mza = np.array([[float(x) for x in row] for row in Wz.M_arch]); Pp, Pm = Wz.Pplus_minus()
+    pole = np.array([[float(Pp[i] * Pm[j] + Pm[i] * Pp[j]) for j in range(N)] for i in range(N)])
+    for name, label in (("chi_-4", "Q(i)"), ("chi_-3", "Q(sqrt-3)"), ("chi_5", "Q(sqrt5)"), ("chi_8", "Q(sqrt2)")):
+        Wc = WC.WeilChar(name, L, N); Mc = np.array([[float(x) for x in row] for row in Wc.matrix()]); Mca = np.array([[float(x) for x in row] for row in Wc.M_arch])
+        MK, MKa = Mz + Mc, Mza + Mca
+        neg = lambda M: int(np.sum(np.linalg.eigvalsh(M) < 0)); 
+        r = dict(L=L, field=label, min_full=float(np.linalg.eigvalsh(MK)[0]), min_arch=float(np.linalg.eigvalsh(MKa)[0]), neg_nopole_full=neg(MK - pole), neg_nopole_arch=neg(MKa - pole)); res.append(r)
+        print(f"  L={L}  {label:10s}: smallest eigenvalue full {r['min_full']:+.3e}, arch-only {r['min_arch']:+.3f} | negative directions without pole terms: full {r['neg_nopole_full']}, arch-only {r['neg_nopole_arch']}", flush=True)
+json.dump(res, open('nf_signature.json', 'w'), indent=1)
+EOF
+
+Response:
+
+{"returncode":0,"stdout":"Quadratic fields K: full form M_K = M_zeta + M_chi (zeta_K = zeta * L(chi)); signature of the form WITHOUT pole terms (negative eigenvalues)\n  L=0.7  Q(i)      : smallest eigenvalue full +8.611e-03, arch-only +0.042 | negative directions without pole terms: full 1, arch-only 1\n  L=0.7  Q(sqrt-3) : smallest eigenvalue full +5.594e-04, arch-only -0.245 | negative directions without pole terms: full 1, arch-only 2\n  L=0.7  Q(sqrt5)  : smallest eigenvalue full +6.138e-03, arch-only +0.006 | negative directions without pole terms: full 1, arch-only 1\n  L=0.7  Q(sqrt2)  : smallest eigenvalue full +9.392e-02, arch-only +0.476 | negative directions without pole terms: full 1, arch-only 1\n  L=1.0  Q(i)      : smallest eigenvalue full +5.881e-06, arch-only -0.887 | negative directions without pole terms: full 1, arch-only 2\n  L=1.0  Q(sqrt-3) : smallest eigenvalue full +1.424e-07, arch-only -1.175 | negative directions without pole terms: full 1, arch-only 2\n  L=1.0  Q(sqrt5)  : smallest eigenvalue full +1.249e-05, arch-only -0.725 | negative directions without pole terms: full 1, arch-only 2\n  L=1.0  Q(sqrt2)  : smallest eigenvalue full +1.087e-03, arch-only -0.255 | negative directions without pole terms: full 1, arch-only 1\n","stderr":""}
