@@ -1,0 +1,45 @@
+cd /home/squire && cat > nf_law.py <<'EOF'
+import json, math
+import numpy as np
+from scipy.interpolate import CubicSpline
+from scipy.optimize import brentq
+try:
+    from cypari import pari
+except Exception:
+    import subprocess; subprocess.run("pip install cypari --break-system-packages -q", shell=True); from cypari import pari
+D = json.load(open('nf_arch.json')); Ls = np.array(sorted(float(k) for k in D)); keys = [f"{L:.3f}" for L in Ls]
+lm = lambda M: float(np.linalg.eigvalsh(np.array(M))[0])
+g = {a: np.array([lm(D[k]['B%d' % a]) for k in keys]) for a in (0, 1)}                                   # L-function alone
+h = {a: np.array([lm(np.array(D[k]['Mz']) + np.array(D[k]['B%d' % a])) for k in keys]) for a in (0, 1)}  # zeta_K = zeta * L
+sg = {a: CubicSpline(Ls, g[a]) for a in (0, 1)}; sh = {a: CubicSpline(Ls, h[a]) for a in (0, 1)}
+def Lc(spl, lnq):
+    f = lambda L: spl(L) + lnq
+    return brentq(f, Ls[0], Ls[-1]) if f(Ls[0]) > 0 > f(Ls[-1]) else (None if f(Ls[0]) <= 0 else float('inf'))
+print("check against the direct bisection values from the full-matrix computation (N = 16):")
+for name, q, a, direct in [("chi_-3", 3, 1, 0.4140), ("chi_5", 5, 0, 0.4560), ("chi_-4", 4, 1, 0.6046), ("chi_8", 8, 0, 0.6667)]:
+    print(f"  {name}: law gives L_c = {Lc(sg[a], math.log(q)):.4f}   direct = {direct:.4f}")
+print(f"  zeta (q=1, a=0, with poles): the curve lam_min(Mz) crosses zero at L = {brentq(lambda L: float(np.linalg.eigvalsh(np.array(D['0.360']['Mz']) if False else np.array(D[min(keys,key=lambda k:abs(float(k)-L))]['Mz']))[0]), 0.32, 0.40):.3f}   (direct 0.3716)")
+def first_n(Dd, field):
+    for n in range(2, 400):
+        p = next(q for q in range(2, n + 1) if n % q == 0); k = 0; m = n
+        while m % p == 0: m //= p; k += 1
+        if m != 1: continue                                      # prime powers only
+        chi = int(pari.kronecker(Dd, n))
+        w = chi if not field else 1 + chi                         # L(chi) alone weight chi(n); zeta_K weight 1 + chi(n)
+        if w != 0: return n
+rows = []
+for Dd in [5, 8, 12, 13, 17, 21, 24, 28, 29, 33, 37, 40, 41, 44, 53, 56, 57, 60, -3, -4, -7, -8, -11, -15, -19, -20, -23, -24, -31, -35, -39, -40, -43, -47, -51, -52, -55, -56, -59]:
+    a = 0 if Dd > 0 else 1; q = abs(Dd)
+    r = dict(D=Dd, a=a, q=q, Lc_L=Lc(sg[a], math.log(q)), Lc_K=Lc(sh[a], math.log(q)), n_L=first_n(Dd, False), n_K=first_n(Dd, True)); rows.append(r)
+print("\n  D   parity | L(chi) alone: first n, threshold 1/2 ln n, L_c(law), offset | zeta_K: first n, threshold, L_c(law), offset")
+for r in rows:
+    tL = 0.5 * math.log(r['n_L']); tK = 0.5 * math.log(r['n_K'])
+    fm = lambda x: f"{x:6.3f}" if (x is not None and np.isfinite(x)) else "  >1.5"
+    print(f" {r['D']:4d}  {'even' if r['a']==0 else 'odd '} | n={r['n_L']:2d} {tL:5.3f} {fm(r['Lc_L'])} {fm(r['Lc_L']-tL if r['Lc_L'] is not None and np.isfinite(r['Lc_L']) else None)} | n={r['n_K']:2d} {tK:5.3f} {fm(r['Lc_K'])} {fm(r['Lc_K']-tK if r['Lc_K'] is not None and np.isfinite(r['Lc_K']) else None)}")
+json.dump(rows, open('nf_law.json', 'w'), indent=1)
+EOF
+python3 nf_law.py 2>&1 | grep -v Warning
+
+Response:
+
+{"returncode":0,"stdout":"check against the direct bisection values from the full-matrix computation (N = 16):\n  chi_-3: law gives L_c = 0.4139   direct = 0.4140\n  chi_5: law gives L_c = 0.4560   direct = 0.4560\n  chi_-4: law gives L_c = 0.6045   direct = 0.6046\n  chi_8: law gives L_c = 0.6667   direct = 0.6667\n  zeta (q=1, a=0, with poles): the curve lam_min(Mz) crosses zero at L = 0.370   (direct 0.3716)\n\n  D   parity | L(chi) alone: first n, threshold 1/2 ln n, L_c(law), offset | zeta_K: first n, threshold, L_c(law), offset\n    5  even | n= 2 0.347  0.456  0.109 | n= 4 0.693  0.766  0.073\n    8  even | n= 3 0.549  0.667  0.117 | n= 2 0.347  0.919  0.573\n   12  even | n= 5 0.805  0.909  0.105 | n= 2 0.347  1.047  0.701\n   13  even | n= 2 0.347  0.965  0.618 | n= 3 0.549  1.072  0.523\n   17  even | n= 2 0.347  1.174  0.828 | n= 2 0.347  1.154  0.808\n   21  even | n= 2 0.347  1.367  1.021 | n= 3 0.549  1.217  0.668\n   24  even | n= 5 0.805   >1.5   >1.5 | n= 2 0.347  1.255  0.909\n   28  even | n= 3 0.549   >1.5   >1.5 | n= 2 0.347  1.299  0.952\n   29  even | n= 2 0.347   >1.5   >1.5 | n= 4 0.693  1.309  0.615\n   33  even | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.344  0.997\n   37  even | n= 2 0.347   >1.5   >1.5 | n= 3 0.549  1.374  0.825\n   40  even | n= 3 0.549   >1.5   >1.5 | n= 2 0.347  1.395  1.048\n   41  even | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.401  1.055\n   44  even | n= 3 0.549   >1.5   >1.5 | n= 2 0.347  1.419  1.073\n   53  even | n= 2 0.347   >1.5   >1.5 | n= 4 0.693  1.466  0.773\n   56  even | n= 3 0.549   >1.5   >1.5 | n= 2 0.347  1.480  1.133\n   57  even | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.484  1.137\n   60  even | n= 7 0.973   >1.5   >1.5 | n= 2 0.347  1.496  1.150\n   -3  odd  | n= 2 0.347  0.414  0.067 | n= 3 0.549  0.625  0.076\n   -4  odd  | n= 3 0.549  0.605  0.055 | n= 2 0.347  0.713  0.366\n   -7  odd  | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  0.891  0.545\n   -8  odd  | n= 3 0.549   >1.5   >1.5 | n= 2 0.347  0.935  0.589\n  -11  odd  | n= 2 0.347   >1.5   >1.5 | n= 3 0.549  1.041  0.492\n  -15  odd  | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.143  0.796\n  -19  odd  | n= 2 0.347   >1.5   >1.5 | n= 4 0.693  1.218  0.525\n  -20  odd  | n= 3 0.549   >1.5   >1.5 | n= 2 0.347  1.234  0.887\n  -23  odd  | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.277  0.930\n  -24  odd  | n= 5 0.805   >1.5   >1.5 | n= 2 0.347  1.290  0.943\n  -31  odd  | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.365  1.018\n  -35  odd  | n= 2 0.347   >1.5   >1.5 | n= 3 0.549  1.399  0.850\n  -39  odd  | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.429  1.082\n  -40  odd  | n= 3 0.549   >1.5   >1.5 | n= 2 0.347  1.436  1.089\n  -43  odd  | n= 2 0.347   >1.5   >1.5 | n= 4 0.693  1.455  0.762\n  -47  odd  | n= 2 0.347   >1.5   >1.5 | n= 2 0.347  1.479  1.132\n  -51  odd  | n= 2 0.347   >1.5   >1.5 | n= 3 0.549  1.500  0.950\n  -52  odd  | n= 3 0.549   >1.5   >1.5 | n= 2 0.347   >1.5   >1.5\n  -55  odd  | n= 2 0.347   >1.5   >1.5 | n= 2 0.347   >1.5   >1.5\n  -56  odd  | n= 3 0.549   >1.5   >1.5 | n= 2 0.347   >1.5   >1.5\n  -59  odd  | n= 2 0.347   >1.5   >1.5 | n= 3 0.549   >1.5   >1.5\n","stderr":""}

@@ -1,0 +1,23 @@
+"""Archimedean-only Weil forms as functions of L: universal curves.
+ B_a(L): archimedean form of an L-function with conductor 1 and parity a (q enters only as + ln q * I).
+ Mz(L): archimedean form of zeta (with its pole terms).
+ For L(s,chi_q):  lambda_min(M_arch) = lambda_min(B_a(L)) + ln q.      For zeta_K = zeta * L(s,chi_q):  lambda_min = lambda_min(Mz + B_a) + ln q."""
+import os, sys, json, time
+import numpy as np, mpmath as mp
+mp.mp.dps = int(os.environ.get("WEIL_DPS", 40))
+import weil_form as WF, weil_char as WC
+N = 16
+class ArchChar(WC.WeilChar):
+    def __init__(self, L, N, a):
+        WF.Weil.__init__(self, L, N); self.q = 1; self.a = a; self.chi = lambda n: 0
+def arr(M): return np.array([[float(M[i][j]) for j in range(len(M))] for i in range(len(M))])
+if __name__ == "__main__":
+    Ls = [float(x) for x in sys.argv[1].split(",")]; out = sys.argv[2]
+    data = json.load(open(out)) if os.path.exists(out) else {}
+    for L in Ls:
+        t0 = time.time(); Wz = WF.Weil(L, N); Wz.matrix(primes=False); Mz = arr(Wz.M_arch)
+        B = []
+        for a in (0, 1): W = ArchChar(L, N, a); W.matrix(primes=False); B.append(arr(W.M_arch))
+        data[f"{L:.3f}"] = dict(L=L, Mz=Mz.tolist(), B0=B[0].tolist(), B1=B[1].tolist())
+        print(f"L={L:.3f}: lam_min(B0)={np.linalg.eigvalsh(B[0])[0]:+.4f} lam_min(B1)={np.linalg.eigvalsh(B[1])[0]:+.4f} lam_min(Mz)={np.linalg.eigvalsh(Mz)[0]:+.4f} lam_min(Mz+B0)={np.linalg.eigvalsh(Mz+B[0])[0]:+.4f} lam_min(Mz+B1)={np.linalg.eigvalsh(Mz+B[1])[0]:+.4f} ({time.time()-t0:.1f}s)", flush=True)
+        json.dump(data, open(out, 'w'))

@@ -1,0 +1,12 @@
+cd /home/squire && python3 - << 'EOF'
+from flint import arb, acb, ctx, acb_series
+for prec in [53,100,200,400]:
+    ctx.prec=prec
+    s=acb(arb("1.5"),arb("142.1178"))
+    z=acb.zeta(s); ser=acb_series([s,1],prec=2).zeta()
+    print(prec, "zeta radius:",z.real.rad().str(3), " series coeff1 radius:",ser.coeffs()[1].real.rad().str(3))
+EOF
+
+Response:
+
+{"returncode":0,"stdout":"53 zeta radius: [1.66e-14 +/- 7.57e-18]  series coeff1 radius: [3.77e-14 +/- 4.29e-17]\n100 zeta radius: [1.08e-28 +/- 2.19e-31]  series coeff1 radius: [2.59e-28 +/- 7.07e-32]\n200 zeta radius: [4.01e-59 +/- 8.62e-63]  series coeff1 radius: [1.02e-58 +/- 3.73e-61]\n400 zeta radius: [4.69e-119 +/- 4.76e-122]  series coeff1 radius: [1.26e-118 +/- 4.66e-122]\n","stderr":""}

@@ -1,0 +1,16 @@
+cd /home/squire && timeout 285 python3 - <<'EOF' 2>&1 | grep -v Warning
+import os, time, numpy as np, mpmath as mp
+os.environ["WEIL_DPS"] = "40"
+import numberfield_arch as NA
+mp.mp.dps = 40
+def gmin(L, N, a):
+    W = NA.ArchChar(L, N, a); W.matrix(primes=False); return float(np.linalg.eigvalsh(NA.arr(W.M_arch))[0])
+print("lambda_min of the conductor-1 archimedean form B_a(L): convergence in the number of basis functions")
+for L, a, Ns in [(1.5, 1, (16, 24, 32)), (2.0, 1, (16, 32)), (3.0, 1, (16, 32)), (1.5, 0, (16, 32)), (3.0, 0, (16, 32))]:
+    t0 = time.time(); vals = [(N, gmin(L, N, a)) for N in Ns]
+    print(f"  L={L} parity {'odd' if a else 'even'}: " + "  ".join(f"N={N}: {v:+.4f}" for N, v in vals) + f"   ({time.time()-t0:.0f}s)", flush=True)
+EOF
+
+Response:
+
+{"returncode":0,"stdout":"lambda_min of the conductor-1 archimedean form B_a(L): convergence in the number of basis functions\n  L=1.5 parity odd: N=16: -1.9061  N=24: -1.9061  N=32: -1.9061   (20s)\n  L=2.0 parity odd: N=16: -2.0102  N=32: -2.0102   (15s)\n  L=3.0 parity odd: N=16: -2.1107  N=32: -2.1107   (14s)\n  L=1.5 parity even: N=16: -3.1740  N=32: -3.1741   (13s)\n  L=3.0 parity even: N=16: -4.1096  N=32: -4.1096   (14s)\n","stderr":""}
