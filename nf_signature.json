@@ -1,0 +1,66 @@
+[
+ {
+  "L": 0.7,
+  "field": "Q(i)",
+  "min_full": 0.008611375198781582,
+  "min_arch": 0.04232994329580392,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 1
+ },
+ {
+  "L": 0.7,
+  "field": "Q(sqrt-3)",
+  "min_full": 0.0005594328941050241,
+  "min_arch": -0.24535212915597646,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 2
+ },
+ {
+  "L": 0.7,
+  "field": "Q(sqrt5)",
+  "min_full": 0.006137937176975668,
+  "min_arch": 0.006264423697300649,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 1
+ },
+ {
+  "L": 0.7,
+  "field": "Q(sqrt2)",
+  "min_full": 0.09391537263190732,
+  "min_arch": 0.4762680529430362,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 1
+ },
+ {
+  "L": 1.0,
+  "field": "Q(i)",
+  "min_full": 5.881104138117077e-06,
+  "min_arch": -0.8873316408761593,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 2
+ },
+ {
+  "L": 1.0,
+  "field": "Q(sqrt-3)",
+  "min_full": 1.423896866269278e-07,
+  "min_arch": -1.1750137133279441,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 2
+ },
+ {
+  "L": 1.0,
+  "field": "Q(sqrt5)",
+  "min_full": 1.248655635710103e-05,
+  "min_arch": -0.7252865705336811,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 2
+ },
+ {
+  "L": 1.0,
+  "field": "Q(sqrt2)",
+  "min_full": 0.001086735153885544,
+  "min_arch": -0.25528294128794704,
+  "neg_nopole_full": 1,
+  "neg_nopole_arch": 1
+ }
+]
