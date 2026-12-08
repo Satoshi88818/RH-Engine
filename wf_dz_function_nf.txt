@@ -1,0 +1,61 @@
+cd /home/squire && cat > nf_weil.py <<'EOF'
+"""Weil form for the Dedekind zeta function of a number field K (signature r1, r2; discriminant d_K) on test functions supported in [-L, L]:
+ M = (P+P- + P-P+) + delta [ ln|d| - r1 ln pi - 2 r2 ln(2 pi) - gamma (r1 + 2 r2) - r1 ln(1 - e^{-4L}) - 2 r2 ln(1 - e^{-2L}) ]
+     + r1 int_0^{2L} 2[S(0) e^{-2x} - S(x) e^{-x/2}]/(1 - e^{-2x}) dx  + 2 r2 int_0^{2L} [S(0) e^{-x} - S(x) e^{-x/2}]/(1 - e^{-x}) dx  - 2 sum_n Lambda_K(n) n^{-1/2} S(ln n)
+ Lambda_K(p^k) = ln p * sum over primes P | p with residue degree f | k of f."""
+import os, sys, json, math
+import mpmath as mp
+import weil_form as WF
+mp.mp.dps = int(os.environ.get("WEIL_DPS", 50))
+from cypari import pari
+def nf_data(poly, nmax=60):
+    nf = pari.nfinit(poly); r1, r2 = [int(x) for x in nf[1]]; d = abs(int(nf[2])); w = {}
+    for p in [q for q in range(2, nmax + 1) if all(q % r for r in range(2, int(q**0.5) + 1))]:
+        dec = pari.idealprimedec(nf, p); fs = [int(P[3]) for P in dec]
+        k = 1
+        while p**k <= nmax:
+            s = sum(f for f in fs if k % f == 0)
+            if s: w[p**k] = (math.log(p) * s)
+            k += 1
+    return r1, r2, d, w
+class WeilNF(WF.Weil):
+    def __init__(self, L, N, r1, r2, d, weights):
+        super().__init__(L, N); self.r1, self.r2, self.d, self.w = r1, r2, mp.mpf(d), weights
+    def matrix(self, primes=True, n_arch_nodes=None):
+        N, L, r1, r2 = self.N, self.L, self.r1, self.r2; M = [[mp.mpf(0)] * N for _ in range(N)]
+        Pp, Pm = self.Pplus_minus()
+        for i in range(N):
+            for j in range(N): M[i][j] += Pp[i] * Pm[j] + Pm[i] * Pp[j]
+        const = mp.log(self.d) - r1 * mp.log(mp.pi) - 2 * r2 * mp.log(2 * mp.pi) - mp.euler * (r1 + 2 * r2) - r1 * mp.log(1 - mp.exp(-4 * L)) - 2 * r2 * mp.log(1 - mp.exp(-2 * L))
+        for i in range(N): M[i][i] += const
+        xs, ws = self._nodes(n_arch_nodes or 64)
+        for t, w in zip(xs, ws):
+            x = L * (t + 1); wt = w * L; Sx = self.S(x)
+            fR = 2 / (1 - mp.exp(-2 * x)); fC = 1 / (1 - mp.exp(-x))
+            for i in range(N):
+                for j in range(N):
+                    d0 = mp.mpf(1) if i == j else mp.mpf(0)
+                    M[i][j] += wt * (r1 * fR * (d0 * mp.exp(-2 * x) - Sx[i][j] * mp.exp(-x / 2)) + 2 * r2 * fC * (d0 * mp.exp(-x) - Sx[i][j] * mp.exp(-x / 2)))
+        self.M_arch = [row[:] for row in M]
+        if primes:
+            for n, lam in sorted(self.w.items()):
+                if mp.log(n) <= 2 * L:
+                    Sx = self.S(mp.log(n)); c = 2 * lam / mp.sqrt(n)
+                    for i in range(N):
+                        for j in range(N): M[i][j] -= c * Sx[i][j]
+        return M
+if __name__ == "__main__":
+    import numpy as np, weil_char as WC
+    N = 12; L = 0.9
+    Wz = WF.Weil(L, N); Mz = Wz.matrix()
+    for poly, name in (("x^2+1", "chi_-4"), ("x^2-x-1", "chi_5"), ("x^2+x+1", "chi_-3")):
+        r1, r2, d, w = nf_data(pari(poly)); Wk = WeilNF(L, N, r1, r2, d, w); Mk = Wk.matrix(); Wc = WC.WeilChar(name, L, N); Mc = Wc.matrix()
+        diff = max(abs(Mk[i][j] - Mz[i][j] - Mc[i][j]) for i in range(N) for j in range(N))
+        diffa = max(abs(Wk.M_arch[i][j] - Wz.M_arch[i][j] - Wc.M_arch[i][j]) for i in range(N) for j in range(N))
+        print(f"{poly:10s} (r1={r1}, r2={r2}, d={d}): max |M_K - (M_zeta + M_chi)| = {mp.nstr(diff, 3)};  arch-only {mp.nstr(diffa, 3)}")
+EOF
+WEIL_DPS=50 timeout 250 python3 nf_weil.py 2>&1 | grep -v Warning
+
+Response:
+
+{"returncode":0,"stdout":"x^2+1      (r1=0, r2=1, d=4): max |M_K - (M_zeta + M_chi)| = 5.25e-17;  arch-only 5.88e-50\nx^2-x-1    (r1=2, r2=0, d=5): max |M_K - (M_zeta + M_chi)| = 3.94e-17;  arch-only 2.0e-50\nx^2+x+1    (r1=0, r2=1, d=3): max |M_K - (M_zeta + M_chi)| = 3.73e-17;  arch-only 6.68e-50\n","stderr":""}
