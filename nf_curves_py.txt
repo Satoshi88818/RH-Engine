@@ -1,0 +1,17 @@
+import os, sys, json, time
+import numpy as np, mpmath as mp
+os.environ.setdefault("WEIL_DPS", "40")
+import nf_weil as NW
+mp.mp.dps = 40
+N = 16
+sigs = [tuple(int(x) for x in s.split(",")) for s in sys.argv[1].split(";")]; Ls = [round(0.30 + 0.05 * k, 2) for k in range(25)]
+out = sys.argv[2]; data = json.load(open(out)) if os.path.exists(out) else {}
+for r1, r2 in sigs:
+    key = f"{r1},{r2}"; data.setdefault(key, {}); t0 = time.time()
+    for L in Ls:
+        if f"{L:.2f}" in data[key]: continue
+        W = NW.WeilNF(L, N, r1, r2, 1, {}); W.matrix(primes=False)
+        data[key][f"{L:.2f}"] = np.array([[float(W.M_arch[i][j]) for j in range(N)] for i in range(N)]).tolist()
+        json.dump(data, open(out, 'w'))
+        if time.time() - t0 > 130: break
+    done = len(data[key]); print(f"signature ({r1},{r2}): {done}/{len(Ls)} L-values ({time.time()-t0:.0f}s)", flush=True)
